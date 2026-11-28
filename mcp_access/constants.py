@@ -51,7 +51,8 @@ CTRL_TYPE: dict[int, str] = {
 # Types whose block is re-scanned for child controls. "Tab" MUST be here: a
 # recognised non-container makes _parse_controls skip to the end of its block,
 # which would swallow every Page (and every control inside them) nested in it.
-CONTAINER_TYPES = {"Page", "OptionGroup", "Tab"}
+# "NavigationControl" likewise: its NavigationButtons are nested inside it.
+CONTAINER_TYPES = {"Page", "OptionGroup", "Tab", "NavigationControl"}
 
 # AcControlType enum values (used by CreateControl/CreateReportControl)
 AC_CONTROL_TYPE_NAMES: dict[str, int] = {
@@ -75,6 +76,17 @@ AC_SAVE_NO  = 2   # acSaveNo
 # Reverse map: control name -> type number
 CTRL_TYPE_BY_NAME: dict[str, int] = {v.lower(): k for k, v in CTRL_TYPE.items()}
 CTRL_TYPE_BY_NAME.update(AC_CONTROL_TYPE_NAMES)
+
+# Names for Control.ControlType as COM reports it (AcControlType). It matches
+# the SaveAsText numbering up to 123 and diverges above it.
+COM_CTRL_TYPE: dict[int, str] = {
+    **CTRL_TYPE,
+    128: "WebBrowser",
+    129: "NavigationControl",
+    130: "NavigationButton",
+    133: "Chart",
+    134: "EdgeBrowser",
+}
 
 # Section map (name -> enum value)
 SECTION_MAP: dict[str, int] = {
@@ -171,6 +183,7 @@ OUTPUT_FORMATS: dict[str, str] = {
 CONTROL_SEARCH_PROPS = frozenset({
     "ControlSource", "RecordSource", "RowSource", "DefaultValue", "ValidationRule",
     "SourceObject", "LinkChildFields", "LinkMasterFields",
+    "NavigationTargetName", "NavigationWhereClause",
 })
 
 # Default haystack of access_search_controls: the set above plus the

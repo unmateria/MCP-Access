@@ -467,7 +467,7 @@ TOOLS = [
         description=(
             "Searches text or regex in the control properties of every form/report "
             "(ControlSource, RowSource, DefaultValue, ValidationRule, SourceObject, "
-            "LinkChild/MasterFields, Caption, Filter, OrderBy, Tag by default; "
+            "LinkChild/MasterFields, NavigationTargetName, NavigationWhereClause, Caption, Filter, OrderBy, Tag by default; "
             "properties=[\"all\"] searches every property of the block, e.g. OnClick or "
             "StatusBarText). Values split across continuation lines in the export are joined "
             "BEFORE matching, so a term that falls across the split is still found. "
@@ -1226,7 +1226,7 @@ TOOLS = [
         description=(
             "Searches for text or regex in VBA, query SQL and control properties "
             "(ControlSource, RecordSource, RowSource, SourceObject, DefaultValue, ValidationRule, "
-            "LinkChildFields, LinkMasterFields). "
+            "LinkChildFields, LinkMasterFields, NavigationTargetName, NavigationWhereClause). "
             "Returns results grouped: vba_matches, query_matches, control_matches. "
             "A vba_match on a statement continued with ' _' also carries statement_line, "
             "end_line and content_full (the whole statement joined). "

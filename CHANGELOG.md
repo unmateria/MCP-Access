@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.7.66 — 2026-11-28
+
+### Navigation forms
+
+Reported in a YouTube comment: the server "has no navigation forms". It had a
+worse problem than a missing feature. No new tool (still **69**).
+
+- **Navigation buttons were invisible.** A `NavigationControl` exports its
+  `NavigationButton`s nested inside its own block, the way a tab control
+  holds its pages. It was a recognised type but not a container, so the
+  parser skipped the whole block: `access_list_controls`,
+  `access_get_control` and the lint saw the navigation control and its
+  subform, and not one button. `NavigationControl` is now in
+  `CONTAINER_TYPES`; each button carries `parent=<navigation control>`.
+  Measured on Access 2016, pinned by `tests/test_parse_controls.py`.
+- **`access_find_usages` and `access_search_controls` now search
+  `NavigationTargetName` and `NavigationWhereClause`.** "Where is
+  `frmOrders` used?" missed every navigation button that opens it, the same
+  way it would have missed a subform without `SourceObject`.
+- `access_create_control` and `access_manage_tab_order` returned
+  `type_name: "Type129"` / `"Type130"` (and `"Type128"` for a web browser):
+  COM reports `AcControlType`, which diverges from the SaveAsText numbering
+  above 123. They now use the right names.
+- `access_tips('controls')` explains how to build a navigation form.
+
+### License
+
+- Added the MIT `LICENSE` file (issue #43). `pyproject.toml` already declared
+  MIT, but no license text shipped with the source or the wheel.
+
 ## 0.7.65 — 2026-10-31
 
 ### Access session lifecycle

@@ -126,7 +126,7 @@ Begin Form
     End
 End Form
 ```
-**Container types** (`CONTAINER_TYPES = {"Page", "OptionGroup", "Tab"}`): re-scanned for child controls. Children get a `"parent"` field (innermost container wins). `container_stack` tracks nesting.
+**Container types** (`CONTAINER_TYPES = {"Page", "OptionGroup", "Tab", "NavigationControl"}`): re-scanned for child controls. `NavigationControl` joined in v0.7.66: its `NavigationButton`s are nested inside it through an anonymous `Begin`, exactly like a tab's pages, and until then every button was swallowed. Children get a `"parent"` field (innermost container wins). `container_stack` tracks nesting.
 
 **The TabControl is `Begin Tab`** (not `TabCtl`), it is `CTRL_TYPE[123]`, and it
 MUST stay in `CONTAINER_TYPES`. The parser skips to the end of the block of any

@@ -170,6 +170,69 @@ def test_defaults_block_contributes_no_named_controls():
                              "btInside", "btOrphan", "lblOutside"}
 
 
+# Trimmed from a real Access 2016 export of a navigation form: the buttons are
+# nested inside the NavigationControl through an anonymous `Begin`, and the
+# NavigationSubform is a plain sibling Subform.
+NAV_FORM_TEXT = "\n".join([
+    "Version =21",
+    "Begin Form",
+    "    Begin Section",
+    '        Name ="Detail"',
+    "        Begin",
+    "            Begin NavigationControl",
+    "                Left =105",
+    "                Top =75",
+    "                Height =405",
+    '                Name ="navMain"',
+    '                NavigationSubform ="NavigationSubform"',
+    "                Begin",
+    "                    Begin NavigationButton",
+    "                        Left =105",
+    "                        Top =75",
+    "                        Width =1440",
+    "                        Height =390",
+    '                        Name ="nbOrders"',
+    '                        Caption ="Orders"',
+    '                        NavigationTargetName ="frmOrders"',
+    "                        NavigationTargetType =32768",
+    "                    End",
+    "                    Begin NavigationButton",
+    "                        Left =1575",
+    "                        Top =75",
+    "                        Width =1440",
+    "                        Height =390",
+    '                        Name ="nbCustomers"',
+    '                        Caption ="Customers"',
+    '                        NavigationTargetName ="frmCustomers"',
+    "                    End",
+    "                End",
+    "            End",
+    "            Begin Subform",
+    "                Left =105",
+    "                Top =480",
+    "                Width =7200",
+    "                Height =7200",
+    '                Name ="NavigationSubform"',
+    "            End",
+    "        End",
+    "    End",
+    "End",
+])
+
+
+def test_navigation_buttons_enumerate_with_their_control_as_parent():
+    """They used to be swallowed: NavigationControl was a recognised
+    non-container, so the parser skipped its whole block."""
+    ctrls = _named(NAV_FORM_TEXT)
+    assert set(ctrls) == {"navMain", "nbOrders", "nbCustomers", "NavigationSubform"}, \
+        "navigation buttons swallowed — is NavigationControl in CONTAINER_TYPES?"
+    assert ctrls["nbOrders"]["parent"] == "navMain"
+    assert ctrls["nbCustomers"]["parent"] == "navMain"
+    assert ctrls["nbOrders"]["caption"] == "Orders"
+    assert "parent" not in ctrls["navMain"]
+    assert "parent" not in ctrls["NavigationSubform"]
+
+
 if __name__ == "__main__":
     for _name, _fn in sorted(globals().items()):
         if _name.startswith("test_") and callable(_fn):

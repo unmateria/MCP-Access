@@ -14,7 +14,7 @@ from .core import (
 from .constants import (
     CTRL_TYPE, CONTAINER_TYPES, AC_CONTROL_TYPE_NAMES,
     AC_DESIGN, AC_FORM, AC_REPORT, AC_SAVE_YES, AC_SAVE_NO,
-    CTRL_TYPE_BY_NAME, SECTION_MAP,
+    CTRL_TYPE_BY_NAME, SECTION_MAP, COM_CTRL_TYPE,
 )
 from .helpers import (
     coerce_prop, serialize_value, read_tmp, write_tmp,
@@ -741,7 +741,7 @@ def ac_create_control(
         result: dict = {
             "name":         ctrl.Name,
             "control_type": ctype,
-            "type_name":    CTRL_TYPE.get(ctype, f"Type{ctype}"),
+            "type_name":    COM_CTRL_TYPE.get(ctype, f"Type{ctype}"),
         }
         if errors:
             result["property_errors"] = errors
@@ -1332,7 +1332,7 @@ def ac_manage_tab_order(
                     "tab_index": idx,
                     "tab_stop": tstop,
                     "control_type": ctype,
-                    "type_name": CTRL_TYPE.get(ctype, f"Type{ctype}"),
+                    "type_name": COM_CTRL_TYPE.get(ctype, f"Type{ctype}"),
                 })
             for sec_name in grouped:
                 grouped[sec_name].sort(key=lambda d: d["tab_index"])
