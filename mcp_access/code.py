@@ -346,7 +346,8 @@ def _ensure_class_module_header(code: str, name: str) -> str:
       - if `Attribute VB_GlobalNameSpace` is already present in the first
         handful of non-blank lines, returns code unchanged (round-trip safe),
       - otherwise prepends the 4 attribute lines,
-      - normalises the body's line endings to CRLF.
+      - normalises the body's line endings to LF (write_tmp converts them to
+        the OS newline on write; see the note by the header below).
     """
     if code.startswith("\ufeff"):
         code = code.lstrip("\ufeff")
@@ -377,23 +378,29 @@ def _ensure_class_module_header(code: str, name: str) -> str:
     # Check if the 4 Attribute VB_* lines are already present at top
     first_lines = [ln for ln in code.splitlines()[:10] if ln.strip()]
     if any(_VB_ATTR_RE.match(ln) for ln in first_lines):
-        # Normalise endings, return unchanged header-wise
-        body = code.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\r\n")
-        if body and not body.endswith("\r\n"):
-            body += "\r\n"
+        # Normalise endings to LF (see note below), return unchanged header-wise
+        body = code.replace("\r\n", "\n").replace("\r", "\n")
+        if body and not body.endswith("\n"):
+            body += "\n"
         return body
 
+    # NOTE: emit LF-only line endings.  write_tmp() opens the temp file in text
+    # mode, so on write Python translates each "\n" to the OS newline ("\r\n"
+    # on Windows).  Returning "\r\n" here would be translated a second time to
+    # "\r\r\n", which LoadFromText renders as a blank line after every line
+    # (issue #44).  Standard modules skip this helper, which is why only class
+    # modules were double-spaced.
     header = (
-        "Attribute VB_GlobalNameSpace = False\r\n"
-        "Attribute VB_Creatable = False\r\n"
-        "Attribute VB_PredeclaredId = False\r\n"
-        "Attribute VB_Exposed = False\r\n"
+        "Attribute VB_GlobalNameSpace = False\n"
+        "Attribute VB_Creatable = False\n"
+        "Attribute VB_PredeclaredId = False\n"
+        "Attribute VB_Exposed = False\n"
     )
 
-    # Normalise body to CRLF and ensure trailing newline
-    body = code.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\r\n")
-    if body and not body.endswith("\r\n"):
-        body += "\r\n"
+    # Normalise body to LF and ensure trailing newline
+    body = code.replace("\r\n", "\n").replace("\r", "\n")
+    if body and not body.endswith("\n"):
+        body += "\n"
 
     return header + body
 
