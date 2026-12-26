@@ -56,8 +56,12 @@ def shutdown_com_thread() -> None:
         return
     import pythoncom
     try:
+        # Not a tool call, but a dialog blocking Quit must still be dismissed
+        # (issue #46).
+        _Session._tool_started = time.monotonic()
         _Session.quit()
     finally:
+        _Session._tool_started = None
         _com_thread_state.initialized = False
         pythoncom.CoUninitialize()
 
@@ -484,9 +488,8 @@ class _Session:
         run_vba) react faster and screenshot first; the grace period keeps
         this thread from stealing their dialog.
 
-        On spawned instances every persistent dialog is ours to dismiss.
-        On ATTACHED instances (user's own Access) we only dismiss while one
-        of OUR tool calls is in flight (_tool_started) — a modal raised then
+        On both spawned and ATTACHED instances we only dismiss while one of
+        OUR tool calls is in flight (_tool_started) — a modal raised then
         was almost certainly provoked by that blocked COM call (e.g. a VBA
         project that fails to load popping 'Error accessing file. Network
         connection may have been lost.'), and without dismissal the tool
@@ -519,12 +522,13 @@ class _Session:
                     seen.setdefault(h, now)
                 attached = cls._attached
                 grace = GRACE_ATTACHED if attached else GRACE
-                if attached:
-                    # Only act while one of our tool calls has been blocked
-                    # at least as long as the grace period.
-                    started = cls._tool_started
-                    if started is None or now - started < grace:
-                        continue
+                # Only act while one of our tool calls has been blocked at
+                # least as long as the grace period. This also applies to
+                # instances we launched: people keep working in that window
+                # (issue #46).
+                started = cls._tool_started
+                if started is None or now - started < grace:
+                    continue
                 stale = [h for h in hwnds if now - seen.get(h, now) >= grace]
                 if stale:
                     log.warning(
