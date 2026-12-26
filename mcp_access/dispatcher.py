@@ -3,6 +3,7 @@ Tool dispatcher: routes tool names to implementation functions.
 """
 
 import json
+import time
 import traceback
 
 from .core import _Session, log
@@ -77,6 +78,11 @@ def _new_lines_to_code(val):
 
 def call_tool_sync(name: str, arguments: dict) -> str:
     """Synchronous tool dispatcher -- runs in a thread to avoid blocking the event loop."""
+    # Tell the global dialog watchdog that a tool call is running, so it may
+    # dismiss a dialog that blocks it. Set here rather than in the async
+    # wrapper: overlapping or cancelled calls would clear it too early there,
+    # and scripts that call this function directly never set it (issue #46).
+    _Session._tool_started = time.monotonic()
     try:
         # Capability gate: reject code-execution tools before touching COM when
         # the operator has not opted in. This runs first so a client that calls
@@ -779,6 +785,10 @@ def call_tool_sync(name: str, arguments: dict) -> str:
             f"Stack trace (last 5 lines):\n" + "\n".join(tb_lines[-5:])
         )
         text = error_msg
+
+    finally:
+        # Idle again: from here on, dialogs belong to the interactive user.
+        _Session._tool_started = None
 
     log.info("<<< %s  OK", name)
     return text
