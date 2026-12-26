@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.67 — 2026-12-26
+
+### Double-spaced modules (issue #44)
+
+No new tool (still **69**).
+
+- **`access_set_code` and `access_clone_object` stored class modules with a
+  blank line after every line.** The class header helper produced CRLF and the
+  text-mode write translated it again. Reported and fixed in PR #45 by
+  [@TvanStiphout-Home](https://github.com/TvanStiphout-Home) (Tom van
+  Stiphout): **thank you Tom**.
+- **Standard modules had the same problem when the caller sent CRLF.**
+  `write_tmp` now collapses line endings before writing, so every object type
+  gets one CRLF per line whatever the caller sends.
+- Both verified against real Access; pinned by `tests/test_issue44_fixes.py`.
+
 ## 0.7.66 — 2026-11-28
 
 ### Navigation forms

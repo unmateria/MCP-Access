@@ -52,7 +52,12 @@ def write_tmp(path: str, content: str, encoding: str = "utf-16") -> None:
     UnicodeEncodeError instead of being silently replaced with `?` —
     silent corruption used to be possible because we wrote with
     errors="replace".
+
+    Line endings are collapsed to LF first: the text-mode write turns each
+    LF into CRLF, so a CRLF coming from the caller would reach the disk as
+    CR CR LF and Access would show a blank line after every line (#44).
     """
+    content = content.replace("\r\n", "\n").replace("\r", "\n")
     try:
         with open(path, "w", encoding=encoding, errors="strict") as f:
             f.write(content)
