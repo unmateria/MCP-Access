@@ -392,11 +392,11 @@ class _Session:
     _attached: bool = False  # True if we attached via GetActiveObject; False if we spawned via DispatchEx
     _opened_in_attached: Optional[str] = None  # DB opened by MCP in an attached instance
     _user_db_in_attached: Optional[str] = None  # DB seen open by the user in that instance
-    # time.monotonic() when a tool call entered the COM executor; None when
-    # idle.  Set/cleared by server.call_tool around run_in_executor.  Lets the
-    # global dialog watchdog distinguish a modal raised by OUR blocked COM
-    # call (dismiss it) from one the interactive user is looking at (leave it)
-    # on attached instances.  Plain attribute read/write — atomic under GIL.
+    # time.monotonic() when the running tool call started; None when idle.
+    # Set/cleared on the COM worker by call_tool_sync and shutdown_com_thread.
+    # Lets the global dialog watchdog distinguish a modal raised by OUR blocked
+    # COM call (dismiss it) from one the interactive user is looking at (leave
+    # it).  Plain attribute read/write — atomic under GIL.
     _tool_started: Optional[float] = None
     # (time.monotonic(), dialog_title) of the last dialog auto-dismissed by
     # any watchdog (all funnel through _dismiss_dialogs_by_pid).  server.call_tool

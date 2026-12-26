@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.7.68 — 2026-12-26
+
+### The watchdog leaves your dialogs alone (issue #46)
+
+Reported and fixed in PR #47 by
+[@TvanStiphout-Home](https://github.com/TvanStiphout-Home) (Tom van Stiphout),
+who has been reporting, testing and fixing things here for many releases:
+**a thousand thanks, Tom, for all of it**. No new tool (still **69**).
+
+- **In an Access window launched by the MCP, dialogs closed by themselves after
+  3 seconds with no tool call running.** VBE Find closed while typing in it, and
+  a "Save changes?" prompt could be cancelled on the user's behalf. The global
+  watchdog now acts only while a call is running, in launched instances as well
+  as attached ones.
+- Dialogs that block a call, or that block Access from quitting when the server
+  shuts down, are still dismissed.
+- Overlapping calls no longer lose that protection when the first one finishes,
+  and scripts that use `call_tool_sync` directly now have it too.
+- Known limit: a dialog of yours can still be dismissed if it is open while a
+  tool call runs longer than the grace period (3 s launched, 5 s attached).
+- Verified against real Access; pinned by `tests/test_issue46_watchdog.py`.
+
 ## 0.7.67 — 2026-12-26
 
 ### Double-spaced modules (issue #44)
