@@ -1109,6 +1109,15 @@ def _get_section_obj(obj: Any, section) -> Any:
     return win32com.client.Dispatch(raw)
 
 
+def _has_section(obj: Any, section) -> bool:
+    """True if the form/report has this section (number or name)."""
+    try:
+        _get_section_obj(obj, section)
+        return True
+    except ValueError:
+        return False
+
+
 def ac_set_form_property(
     db_path: str, object_type: str, object_name: str, props: dict,
     section=None,

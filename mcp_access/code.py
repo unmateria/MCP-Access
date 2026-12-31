@@ -625,15 +625,23 @@ def ac_create_form(
     Optional `default_view` sets the initial view (0=Single, 1=Continuous, 2=Datasheet,
     3=PivotTable, 4=PivotChart, 5=Split, 6=Split datasheet). For continuous/datasheet
     subforms you typically want 1 or 2.
+
+    CreateForm() copies the sections of the database's template form, if it has
+    one, so the new form may start out with a Form Header/Footer. It is kept,
+    and the returned `has_header` says what the form really has.
     """
+    from .controls import _has_section
+
     app = _Session.connect(db_path)
     auto_name = None
     try:
         form = app.CreateForm()
         auto_name = form.Name  # e.g. "Form1"
 
-        if has_header:
-            app.RunCommand(36)  # acCmdFormHdrFtr — toggle header/footer
+        # acCmdFormHdrFtr is a toggle: run it only if the header is missing.
+        if has_header and not _has_section(form, "FormHeader"):
+            app.RunCommand(36)
+        has_header = _has_section(form, "FormHeader")
 
         # Apply RecordSource / DefaultView while the form is still open in design.
         if record_source is not None:
