@@ -29,7 +29,7 @@ import re
 from typing import Any, Optional
 
 from .core import _Session, log, invalidate_object_caches, invalidate_all_caches
-from .helpers import coerce_prop
+from .helpers import coerce_named_prop
 from .controls import (
     _resolve_ctrl_type, _open_in_design, _save_and_close, _get_design_obj,
     _attach_lint,
@@ -417,7 +417,7 @@ def _apply_props(ctrl: Any, props: dict) -> dict:
     Mirrors ac_create_control so behaviour is identical to a hand-built control."""
     errors: dict[str, str] = {}
     for key, val in props.items():
-        cv = coerce_prop(val)
+        cv = coerce_named_prop(key, val)
         try:
             setattr(ctrl, key, cv)
             continue
