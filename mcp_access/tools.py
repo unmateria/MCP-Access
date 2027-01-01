@@ -1074,7 +1074,7 @@ TOOLS = [
             "properties": {
                 "db_path": {"type": "string", "description": "Path to .accdb/.mdb file"},
                 "form_name": {"type": "string", "description": "Name of the form to create"},
-                "has_header": {"type": "boolean", "default": False, "description": "Create with header/footer section"},
+                "has_header": {"type": "boolean", "default": False, "description": "Create with form header/footer. If the database's template form has one, the new form gets it either way; the result says what the form really has"},
                 "record_source": {"type": "string", "description": "Optional: table/query name to bind the form to (sets RecordSource)"},
                 "default_view": {"type": "integer", "description": "Optional initial view: 0=Single, 1=Continuous, 2=Datasheet, 3=PivotTable, 4=PivotChart, 5=Split, 6=Split datasheet"},
             },
