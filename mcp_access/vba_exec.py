@@ -76,8 +76,14 @@ _BUTTON_PRIORITY = (
 )
 
 
+# '#32770' is the standard Windows dialog, used by VBA and the VBE.  Access shows
+# its own messages ("Cannot Compile Project.") as 'NUIDialog'.  It has no Button
+# windows to click, so it is closed with WM_CLOSE.
+_DIALOG_CLASSES = ("#32770", "NUIDialog")
+
+
 def _find_dialog_hwnds_by_pid(pid: int) -> list:
-    """Return handles of visible modal dialogs (class '#32770') and wizard
+    """Return handles of visible modal dialogs (`_DIALOG_CLASSES`) and wizard
     windows owned by *pid*.  No dismissal — shared by `_dismiss_dialogs_by_pid`
     and the global background watchdog (which tracks dialog persistence)."""
     import win32gui
@@ -94,7 +100,7 @@ def _find_dialog_hwnds_by_pid(pid: int) -> list:
                 return True
             cls = win32gui.GetClassName(hwnd)
             title = (win32gui.GetWindowText(hwnd) or "").lower()
-            if cls == '#32770' or "wizard" in title or "asistente" in title:
+            if cls in _DIALOG_CLASSES or "wizard" in title or "asistente" in title:
                 found.append(hwnd)
         except Exception:
             pass
@@ -110,10 +116,10 @@ def _find_dialog_hwnds_by_pid(pid: int) -> list:
 def _dismiss_dialogs_by_pid(pid: int, screenshot_holder: Optional[list] = None) -> bool:
     """Dismiss modal dialogs owned by a process ID.
 
-    Matches any window where class == '#32770' OR the title contains
-    'wizard' / 'asistente' (catches non-standard wizard windows that do
-    not use the #32770 class).  Used during /decompile subprocess where
-    we have a PID but no COM Application object.
+    Matches any window whose class is in `_DIALOG_CLASSES` OR whose title
+    contains 'wizard' / 'asistente' (catches non-standard wizard windows).
+    Used during /decompile subprocess where we have a PID but no COM
+    Application object.
     Returns True if any dialog was found and dismissed.
     """
     import win32gui

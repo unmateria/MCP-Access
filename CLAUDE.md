@@ -329,6 +329,14 @@ after (issue #49).
 ### VBE + Design view conflict
 After design operations (`ac_set_control_props`, `ac_create_control`, `ac_delete_control`), the form may remain open in Design view. All VBE write functions close the form first (DoCmd.Close with acSaveYes), invalidate `_cm_cache`, then access VBE. Without this: `"Catastrophic failure" (-2147418113)`. All design operations invalidate all three caches in their `finally` block.
 
+### Code written through VBE must be saved (v0.7.74)
+Every function that writes to a `CodeModule` ends with `_save_vbe_module`.
+`_inject_vba_after_import` (one copy in `code.py`, another in `controls.py`) did
+not, and `CloseCurrentDatabase` drops unsaved code without an error. Measured:
+only the **last** form/report written is lost, and only if another one was
+written before it in the same session, so a test with one form passes.
+`Application.Quit()` does save it.
+
 ### VBE procedure kinds
 VBE `ProcStartLine`/`ProcBodyLine`/`ProcCountLines`/`ProcOfLine` require a `kind` argument (`_ALL_PROC_KINDS = (0, 1, 2, 3)`): 0=Sub/Function, 1=Property Let, 2=Property Set, 3=Property Get. `_proc_kind()` iterates all four. `ac_vbe_module_info` deduplicates by `(name.lower(), keyword.lower())` so paired Get/Let/Set appear separately.
 
@@ -343,6 +351,8 @@ Passing VBE-style headers to `LoadFromText` creates a corrupt standard module. `
 Blocking COM calls (`OpenCurrentDatabase`, `CompactRepair`, `RunCommand`, `Application.Run`) are protected by polling watchdog threads that dismiss Access dialogs via `_dismiss_access_dialogs()` / `_dismiss_dialogs_by_pid()`. Button priority: Cancel > End > OK (Cancel-first avoids advancing wizards).
 
 **In-flight policy (v0.7.43 attached, v0.7.68 every instance, issue #46)**: the global watchdog only dismisses dialogs while one of OUR tool calls has been in flight longer than the grace period (5 s attached vs 3 s spawned). Launched instances are included because people keep working in that window: VBE Find used to close by itself after 3 s. `_Session._tool_started` (monotonic timestamp) is the in-flight signal. It is set/cleared on the COM worker by `call_tool_sync`, and by `shutdown_com_thread` so a modal blocking `Quit` is still dismissed. Do NOT move it back to the async wrapper: with overlapping calls the first one to finish cleared it while the second was running. Known limit: a user's dialog open while a call runs past the grace period can still be dismissed. A modal with no tool call in flight belongs to the interactive user — never touched. Do NOT "simplify" this back to disabling the watchdog on attach: that re-introduces the 1-hour VBE hang when a broken-reference VBA project pops "Error accessing file..." during one of our calls.
+
+**Two dialog classes (v0.7.74)**: VBA and the VBE use `#32770`; Access shows its own messages in a `NUIDialog`, which has no Button windows, so only `WM_CLOSE` works on it. An instance launched by the MCP didn't show "Cannot Compile Project." in our tests, one with `UserControl=True` did: test both.
 
 **Dismissal note (v0.7.44, issue #31)**: `_dismiss_dialogs_by_pid` (the funnel every watchdog goes through) records `(monotonic, title)` in `_Session._last_dismissed`; `server.call_tool` appends a "a modal dialog (X) was auto-dismissed during this call" note to the tool result when the timestamp falls inside the call. Cancel-first dismissal can alter outcomes (e.g. cancel a save prompt) — the note makes that traceable instead of silent.
 

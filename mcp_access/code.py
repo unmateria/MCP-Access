@@ -430,7 +430,7 @@ def _inject_vba_after_import(app: Any, object_type: str, name: str, vba_code: st
     _Session._cm_cache.pop(cache_key, None)
 
     # 3. Inject code via VBE (lazy import from .vbe)
-    from .vbe import _get_code_module
+    from .vbe import _get_code_module, _save_vbe_module
     cm = _get_code_module(app, object_type, name)
     total = cm.CountOfLines
 
@@ -457,6 +457,8 @@ def _inject_vba_after_import(app: Any, object_type: str, name: str, vba_code: st
         vba_code = "\r\n".join(prepend) + "\r\n" + vba_code
 
     cm.InsertLines(1, vba_code)
+    # Without this, closing the database drops the code without any error.
+    _save_vbe_module(app, AC_TYPE[object_type], name)
 
     # Invalidate caches
     _Session._cm_cache.pop(cache_key, None)

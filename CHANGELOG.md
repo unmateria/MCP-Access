@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.7.74 — 2027-01-01
+
+### VBA code is stored as sent, and is no longer lost (issues #54, #56)
+
+Two reports and their fixes (PRs #55 and #57) by
+[@TvanStiphout-Home](https://github.com/TvanStiphout-Home) (Tom van Stiphout):
+**thank you Tom!** No new tool (still **73**).
+
+- **Code with HTML entities was changed on its way in**: `access_vbe_append`,
+  `access_vbe_replace_lines` and `access_vbe_patch_proc` stored `"&lt;"` as
+  `"<"`. `access_vbe_patch_proc` also decoded the `find` text, so it could
+  change the wrong place. All write tools now store the code as sent. If a
+  client sends `&` as `&amp;`, that is now what is stored.
+- **`access_decompile_compact` returns `compiled`**: true, false, or null if
+  Access can't tell. When false there is a note too. The database is compacted
+  either way.
+
+Found while verifying these, both older than this release:
+
+- **The code of a form or report could be lost without any error.**
+  `access_set_code` and `access_import_text` did not save it. After writing to
+  two or more in one session, Access dropped the code of the last one when the
+  database was closed: on switching to another one, and in
+  `access_compact_repair`, `access_compile_vba` and `access_decompile_compact`.
+  Closing with `access_close` did keep it.
+- **`access_decompile_compact` could wait forever** when the Access window
+  belonged to the user and the code did not compile: the dialog watchdog did
+  not recognise the messages of Access itself ("Cannot Compile Project.").
+- Verified against real Access; pinned by `tests/test_html_entities.py`,
+  `tests/test_decompile_compact.py`, `tests/test_injected_vba_is_saved.py` and
+  `tests/test_access_message_dialog.py`.
+
 ## 0.7.73 — 2027-01-01
 
 ### Changing a conditional formatting rule (issue #51)
