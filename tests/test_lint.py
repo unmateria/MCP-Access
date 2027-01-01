@@ -446,6 +446,35 @@ def test_tab_hint_reports_no_pages_gracefully():
     assert msg is not None and "Pages on it" not in msg
 
 
+def test_group_sections_of_a_report_are_sections():
+    """Access exports them as BreakHeader/BreakFooter.  Unrecognised, controls of
+    different groups landed in the same nameless section and "overlapped"."""
+    geo = L._parse_geometry("""Begin Report
+    Width =6994
+    Begin
+        Begin BreakLevel
+            GroupHeader = NotDefault
+            ControlSource ="Region"
+        End
+        Begin BreakHeader
+            Height =420
+            Name ="GroupHeader0"
+        End
+        Begin Section
+            Height =400
+            Name ="Detail"
+        End
+        Begin BreakFooter
+            Height =300
+            Name ="GroupFooter1"
+        End
+    End
+End Report
+""")
+    assert [(s["name"], s["height"]) for s in geo["sections"]] == [
+        ("GroupHeader0", 420), ("Detail", 400), ("GroupFooter1", 300)]
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     passed = 0

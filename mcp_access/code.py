@@ -604,8 +604,52 @@ def ac_set_code(db_path: str, object_type: str, name: str, code: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Create form
+# Create form / report
 # ---------------------------------------------------------------------------
+
+def create_design_object(db_path: str, object_type: str, name: str, configure) -> dict:
+    """Creates a form or report avoiding the 'Save As' MsgBox that blocks COM.
+
+    CreateForm()/CreateReport() give it an auto name (Form1, Report1...).
+    DoCmd.Save saves with that name (no dialog).
+    DoCmd.Close with acSaveNo closes (already saved, no dialog).
+    DoCmd.Rename renames to the desired name.
+
+    `configure(app, obj)` runs while it is still open in Design view, and returns
+    what to add to the result.  If anything fails the object is deleted.
+
+    An existing name is refused: DoCmd.Rename would replace that object silently.
+    """
+    ac_type = AC_TYPE[object_type]
+    app = _Session.connect(db_path)
+    if _object_exists(app, object_type, name):
+        raise ValueError(
+            f"A {object_type} named '{name}' already exists. Use another name, "
+            f"or delete it first with access_delete_object.")
+    auto_name = None
+    try:
+        obj = app.CreateForm() if object_type == "form" else app.CreateReport()
+        auto_name = obj.Name
+        result = configure(app, obj)
+        app.DoCmd.Save(ac_type, auto_name)
+        app.DoCmd.Close(ac_type, auto_name, AC_SAVE_NO)
+        if auto_name != name:
+            app.DoCmd.Rename(name, ac_type, auto_name)
+        return {"name": name, "created_from": auto_name, **result}
+    except Exception as exc:
+        if auto_name:
+            try:
+                app.DoCmd.Close(ac_type, auto_name, AC_SAVE_NO)
+            except Exception:
+                pass
+            try:
+                app.DoCmd.DeleteObject(ac_type, auto_name)
+            except Exception:
+                pass
+        raise RuntimeError(f"Error creating {object_type} '{name}': {exc}")
+    finally:
+        invalidate_all_caches()
+
 
 def ac_create_form(
     db_path: str,
@@ -614,12 +658,7 @@ def ac_create_form(
     record_source: str | None = None,
     default_view: int | None = None,
 ) -> dict:
-    """Creates a new form avoiding the 'Save As' MsgBox that blocks COM.
-
-    CreateForm() generates a form with an auto name (Form1, Form2...).
-    DoCmd.Save saves with that name (no dialog).
-    DoCmd.Close with acSaveNo closes (already saved, no dialog).
-    DoCmd.Rename renames to the desired name.
+    """Creates a new form.
 
     Optional `record_source` binds the form to a table/query.
     Optional `default_view` sets the initial view (0=Single, 1=Continuous, 2=Datasheet,
@@ -631,19 +670,12 @@ def ac_create_form(
     and the returned `has_header` says what the form really has.
     """
     from .controls import _has_section
+    from .sections import set_header_footer
 
-    app = _Session.connect(db_path)
-    auto_name = None
-    try:
-        form = app.CreateForm()
-        auto_name = form.Name  # e.g. "Form1"
-
-        # acCmdFormHdrFtr is a toggle: run it only if the header is missing.
-        if has_header and not _has_section(form, "FormHeader"):
-            app.RunCommand(36)
-        has_header = _has_section(form, "FormHeader")
-
-        # Apply RecordSource / DefaultView while the form is still open in design.
+    def configure(app: Any, form: Any) -> dict:
+        if has_header:
+            set_header_footer(app, form, "form", "header_footer", True)
+        result: dict = {"has_header": _has_section(form, "FormHeader")}
         if record_source is not None:
             try:
                 form.RecordSource = record_source
@@ -651,6 +683,7 @@ def ac_create_form(
                 raise RuntimeError(
                     f"Failed to set RecordSource='{record_source}': {exc}"
                 )
+            result["record_source"] = record_source
         if default_view is not None:
             try:
                 form.DefaultView = int(default_view)
@@ -658,35 +691,10 @@ def ac_create_form(
                 raise RuntimeError(
                     f"Failed to set DefaultView={default_view}: {exc}"
                 )
-
-        # Save with auto-name — no dialog (DoCmd.Save uses current name)
-        app.DoCmd.Save(AC_FORM, auto_name)
-        # Close without prompt (already saved)
-        app.DoCmd.Close(AC_FORM, auto_name, AC_SAVE_NO)
-
-        # Rename to desired name
-        if auto_name != form_name:
-            app.DoCmd.Rename(form_name, AC_FORM, auto_name)
-
-        result: dict = {"name": form_name, "created_from": auto_name, "has_header": has_header}
-        if record_source is not None:
-            result["record_source"] = record_source
-        if default_view is not None:
             result["default_view"] = int(default_view)
         return result
-    except Exception as exc:
-        if auto_name:
-            try:
-                app.DoCmd.Close(AC_FORM, auto_name, AC_SAVE_NO)
-            except Exception:
-                pass
-            try:
-                app.DoCmd.DeleteObject(AC_FORM, auto_name)
-            except Exception:
-                pass
-        raise RuntimeError(f"Error creating form '{form_name}': {exc}")
-    finally:
-        invalidate_all_caches()
+
+    return create_design_object(db_path, "form", form_name, configure)
 
 
 # ---------------------------------------------------------------------------

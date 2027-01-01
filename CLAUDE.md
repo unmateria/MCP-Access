@@ -27,12 +27,12 @@ MCP server for reading and editing Microsoft Access databases (`.accdb`/`.mdb`) 
 - **Caches**: `_parsed_controls_cache` (control parsing) and `_Session._cm_cache` (CodeModule COM objects — live COM proxies). Both invalidated on DB switch, object modification, and design operations. There is **no** Python-side cache of VBE text: `_cm_all_code()` always reads via `cm.Lines(1, total)` so external edits (manual VBE edits, Ctrl+Z, add-ins) are picked up immediately. See issue #26 for the reason this cache was removed.
 - **Binary section handling**: `ac_get_code` strips PrtMip/PrtDevMode/RecSrcDt/GUID/NameMap from form/report exports; `ac_set_code` restores them automatically before import — per owner and anchored, see "Binary block restore" below.
 
-## Tools (70 total)
+## Tools (73 total)
 
 | Category | Tools |
 |----------|-------|
 | **Database** | `access_create_database`, `access_close` |
-| **Objects** | `access_list_objects`, `access_get_code`, `access_set_code`, `access_export_structure`, `access_delete_object`, `access_create_form`, `access_build_form`, `access_clone_object` |
+| **Objects** | `access_list_objects`, `access_get_code`, `access_set_code`, `access_export_structure`, `access_delete_object`, `access_create_form`, `access_create_report`, `access_create_group_level`, `access_set_header_footer`, `access_build_form`, `access_clone_object` |
 | **SQL/Tables** | `access_execute_sql`, `access_execute_batch`, `access_table_info`, `access_search_queries`, `access_search_data`, `access_create_table`, `access_alter_table` |
 | **VBE line-level** | `access_vbe_get_lines`, `access_vbe_get_proc`, `access_vbe_module_info`, `access_vbe_replace_lines`, `access_vbe_find`, `access_vbe_search_all`, `access_vbe_replace_proc`, `access_vbe_patch_proc`, `access_vbe_append` |
 | **Controls** | `access_list_controls`, `access_get_control`, `access_search_controls`, `access_create_control`, `access_delete_control`, `access_set_control_props`, `access_set_multiple_controls`, `access_manage_tab_order`, `access_manage_format_conditions` |
@@ -251,8 +251,8 @@ on Access (Microsoft 365):
 ### Section properties (v0.7.64)
 
 `access_set_form_property` / `access_get_form_property` take `section`
-(`_resolve_section`: 0–8 or a `SECTION_MAP` name). `controls._get_section_obj`
-calls `Section(n)` through `_oleobj_.Invoke(dispid, 0,
+(`_resolve_section`: 0–24 or a `SECTION_MAP` name). `controls._get_indexed`
+calls `Section(n)` and `GroupLevel(n)` through `_oleobj_.Invoke(dispid, 0,
 DISPATCH_PROPERTYGET | DISPATCH_METHOD, True, n)`, because pywin32 cannot call
 the parameterized property (`obj.Section(0)` → `-2147352573`). The raw invoke
 works for every section of forms and reports. The named accessors that
@@ -291,7 +291,27 @@ type library cannot settle.
 header/footer) **remove** the pair when it is already there. The controls in it
 go too, **without any prompt** (measured with 36). `CreateForm()` copies the
 sections of the database's template form, so a new form may already have them.
-Check with `controls._has_section` before running one (issue #49).
+Never run them directly: `sections.set_header_footer` checks first and verifies
+after (issue #49).
+
+### Reports and group levels (v0.7.71)
+
+`sections.py`. Measured on Access (Microsoft 365):
+
+- Section numbers follow the level, not the sections present: level `n` (from 0)
+  has header `5 + 2n` and footer `6 + 2n`, also after a sort-only level. The
+  section names in `SECTION_MAP` count levels from 1, and Access's own default
+  names (`GroupFooter1` for the footer of level 0) follow neither.
+- The header/footer of a level is read-only once created and there is no call
+  to delete a level. So `_all_or_nothing_design` closes **without saving** when a
+  property fails; it saves pending user edits first.
+- `CreateReport()` copies the sections of the template report, not its group
+  levels.
+- The export calls the group sections `BreakHeader` / `BreakFooter`. The lint
+  looked for `GroupHeader`, so controls of different groups "overlapped".
+- **`DoCmd.Rename` onto an existing name replaces that object silently.**
+  `code.create_design_object` refuses an existing name; `access_create_form`
+  and `access_build_form` (without `overwrite`) destroyed the old form before.
 
 ### VBE + Design view conflict
 After design operations (`ac_set_control_props`, `ac_create_control`, `ac_delete_control`), the form may remain open in Design view. All VBE write functions close the form first (DoCmd.Close with acSaveYes), invalidate `_cm_cache`, then access VBE. Without this: `"Catastrophic failure" (-2147418113)`. All design operations invalidate all three caches in their `finally` block.

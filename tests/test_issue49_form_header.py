@@ -56,6 +56,7 @@ def create(monkeypatch):
     def run(template_has_header, has_header):
         app = FakeApp(template_has_header)
         monkeypatch.setattr(code._Session, "connect", lambda *a, **k: app)
+        monkeypatch.setattr(code, "_object_exists", lambda *a: False)
         monkeypatch.setattr(code, "invalidate_all_caches", lambda: None)
         monkeypatch.setattr("win32com.client.Dispatch", lambda raw: raw)
         return app, code.ac_create_form("db", "frmTest", has_header=has_header)

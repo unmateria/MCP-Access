@@ -558,7 +558,7 @@ def _resolve_section(section_val) -> int:
             valid = sorted(set(SECTION_MAP.keys()))
             raise ValueError(
                 f"Section '{section_val}' not recognized. "
-                f"Valid: {valid} or number (0-8)"
+                f"Valid: {valid} or number (0-24)"
             )
     return int(coerce_prop(section_val))
 
@@ -1084,29 +1084,38 @@ def ac_set_control_props(
 # ac_set_form_property / ac_get_form_property
 # ---------------------------------------------------------------------------
 
-def _get_section_obj(obj: Any, section) -> Any:
+def _get_indexed(obj: Any, prop: str, index: int) -> Any:
     """
-    Returns Form/Report.Section(n).  pywin32's late binding cannot call that
-    parameterized property (`obj.Section(0)` raises -2147352573 "member not
-    found"), so it is invoked through the raw IDispatch.  The named accessors
-    are no substitute: `ReportHeader` does not resolve on a report.
+    Returns obj.prop(index) for the parameterized properties of a form/report
+    (Section, GroupLevel).  pywin32's late binding cannot call them
+    (`obj.Section(0)` raises -2147352573 "member not found"), so they are
+    invoked through the raw IDispatch.
     """
     import pythoncom
     import win32com.client
 
+    raw = obj._oleobj_.Invoke(
+        obj._oleobj_.GetIDsOfNames(0, prop), 0,
+        pythoncom.DISPATCH_PROPERTYGET | pythoncom.DISPATCH_METHOD, True, index)
+    return win32com.client.Dispatch(raw)
+
+
+def _get_section_obj(obj: Any, section) -> Any:
+    """
+    Returns Form/Report.Section(n).  The named accessors are no substitute:
+    `ReportHeader` does not resolve on a report.
+    """
+    import pythoncom
+
     index = _resolve_section(section)
-    dispid = obj._oleobj_.GetIDsOfNames(0, "Section")
     try:
-        raw = obj._oleobj_.Invoke(
-            dispid, 0, pythoncom.DISPATCH_PROPERTYGET | pythoncom.DISPATCH_METHOD,
-            True, index)
+        return _get_indexed(obj, "Section", index)
     except pythoncom.com_error as exc:
         raise ValueError(
             f"Section {section!r} (index {index}) does not exist on this "
             f"form/report. Header/footer and group sections exist only once "
             f"they are enabled. Access said: {exc}"
         ) from None
-    return win32com.client.Dispatch(raw)
 
 
 def _has_section(obj: Any, section) -> bool:

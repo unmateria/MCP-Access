@@ -4,7 +4,7 @@
 
 **Give any AI assistant full control over Microsoft Access databases.**
 
-Create forms, write VBA, design tables, manage controls, run queries, build relationships, and edit every corner of an `.accdb` — all through natural language. 70 tools that turn Access into something you can *talk to*.
+Create forms, write VBA, design tables, manage controls, run queries, build relationships, and edit every corner of an `.accdb` — all through natural language. 73 tools that turn Access into something you can *talk to*.
 
 No Access expertise required. Just describe what you want.
 
@@ -85,7 +85,7 @@ Add to your MCP config file (`.mcp.json`, `mcp.json`, or client-specific setting
 
 Compatible with any MCP-compliant client (Cursor, Windsurf, Continue, etc.).
 
-## Tools (70)
+## Tools (73)
 
 ### Database
 
@@ -104,6 +104,9 @@ Compatible with any MCP-compliant client (Cursor, Windsurf, Continue, etc.).
 | `access_export_structure` | Generate a Markdown index of all modules, forms, reports, queries |
 | `access_delete_object` | Delete a module, form, report, query, or macro. Requires `confirm=true` |
 | `access_create_form` | Create a new form without triggering the "Save As" MsgBox that blocks COM. Optional `has_header` for header/footer section, `record_source` (bind to table/query), `default_view` (0=Single, 1=Continuous, 2=Datasheet, ...) |
+| `access_create_report` | Create an empty report, optionally bound and with or without report/page header and footer. Returns the sections it really has |
+| `access_create_group_level` | Group or sort a report by a field or expression, with optional group header/footer, sort order, interval and keep-together |
+| `access_set_header_footer` | Turn the form/report or page header/footer of an existing form or report on or off. Requires `confirm=true` if that deletes controls |
 
 ### SQL & tables
 
@@ -166,7 +169,7 @@ Compatible with any MCP-compliant client (Cursor, Windsurf, Continue, etc.).
 | `access_get_db_property` | Read a DB property (`CurrentDb.Properties`) or Access option (`GetOption`) |
 | `access_set_db_property` | Set a DB property or Access option — creates the property if it doesn't exist |
 | `access_get_form_property` | Read form or report properties (RecordSource, Caption, DefaultView, etc.). `object_type` required (`form` or `report`). Omit `property_names` for all. `section` reads a section instead |
-| `access_set_form_property` | Set form/report properties (RecordSource, Caption, DefaultView, HasModule, etc.) via COM in Design view. `section` (`Detail`, `FormHeader`, 0–8…) targets a section: BackColor, Height, Visible… |
+| `access_set_form_property` | Set form/report properties (RecordSource, Caption, DefaultView, HasModule, etc.) via COM in Design view. `section` (`Detail`, `FormHeader`, 0–24…) targets a section: BackColor, Height, Visible… |
 
 ### Linked tables
 
@@ -301,6 +304,15 @@ Compatible with any MCP-compliant client (Cursor, Windsurf, Continue, etc.).
 2. access_create_control(db, "form", "myForm", "CommandButton", {Name: "btn1", ...})
 3. access_vbe_append(db, "form", "myForm", code)  → add VBA event handlers
 4. access_set_form_property(db, "form", "myForm", {HasModule: true, OnCurrent: "[Event Procedure]"})
+```
+
+### Creating a grouped report
+
+```
+1. access_create_report(db, "rptSales", record_source="tblSales", report_header=true)
+2. access_create_group_level(db, "rptSales", "Region", header=true, footer=true)  → header_section 5, footer_section 6
+3. access_create_control(db, "report", "rptSales", "TextBox", {section: 5, ControlSource: "Region", ...})
+4. access_create_control(db, "report", "rptSales", "TextBox", {section: 6, ControlSource: "=Sum([Amount])", ...})
 ```
 
 ### Screenshot & UI interaction

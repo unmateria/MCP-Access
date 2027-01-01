@@ -1,5 +1,5 @@
 """
-MCP Tool definitions (70 tools) and schema utilities.
+MCP Tool definitions (73 tools) and schema utilities.
 """
 
 import mcp.types as types
@@ -644,7 +644,7 @@ TOOLS = [
                     "type": "string",
                     "description": (
                         "Optional. Apply props to this section instead of the form/report: "
-                        "number 0-8 or name ('Detail', 'FormHeader'/'ReportHeader', "
+                        "number 0-24 or name ('Detail', 'FormHeader'/'ReportHeader', "
                         "'FormFooter'/'ReportFooter', 'PageHeader', 'PageFooter', "
                         "'GroupLevel1Header', ...)."
                     ),
@@ -1081,6 +1081,74 @@ TOOLS = [
             "required": ["db_path", "form_name"],
         },
     ),
+    # -- Create report, group levels, headers/footers -----------------------
+    types.Tool(
+        name="access_create_report",
+        description=(
+            "Creates an empty report. Returns the sections and group levels it really has: "
+            "a blank report has a page header/footer, and the database's template report, if "
+            "there is one, can have anything. Next: access_create_group_level to group or "
+            "sort, and access_create_control to add fields."
+        ),
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "db_path": {"type": "string", "description": "Path to .accdb/.mdb file"},
+                "report_name": {"type": "string", "description": "Name of the report to create"},
+                "record_source": {"type": "string", "description": "Optional: table/query name or SQL to bind the report to"},
+                "report_header": {"type": "boolean", "description": "With or without report header/footer. Omit to leave as created"},
+                "page_header": {"type": "boolean", "description": "With or without page header/footer. Omit to leave as created"},
+            },
+            "required": ["db_path", "report_name"],
+        },
+    ),
+    types.Tool(
+        name="access_create_group_level",
+        description=(
+            "Groups or sorts a report, after its existing group levels (up to 10). Without "
+            "header and footer it only sorts. They can't be added to the level later. Returns "
+            "header_section / footer_section: the section numbers for access_create_control."
+        ),
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "db_path": {"type": "string", "description": "Path to .accdb/.mdb file"},
+                "report_name": {"type": "string", "description": "Report name"},
+                "expression": {"type": "string", "description": "Field name, or an expression starting with =, such as =Year([OrderDate])"},
+                "header": {"type": "boolean", "default": False, "description": "Add a group header section"},
+                "footer": {"type": "boolean", "default": False, "description": "Add a group footer section"},
+                "sort_order": {"type": "string", "enum": ["asc", "desc"], "description": "Default asc"},
+                "group_on": {"type": "string",
+                             "enum": ["each_value", "prefix_characters", "year", "quarter", "month",
+                                      "week", "day", "hour", "minute", "interval"],
+                             "description": "Default each_value"},
+                "group_interval": {"type": "integer", "description": "Size of the interval, or number of prefix characters. Default 1"},
+                "keep_together": {"type": "string", "enum": ["no", "whole_group", "with_first_detail"],
+                                  "description": "Keep the group on one page. Default no"},
+            },
+            "required": ["db_path", "report_name", "expression"],
+        },
+    ),
+    types.Tool(
+        name="access_set_header_footer",
+        description=(
+            "Turns a header/footer pair of an existing form or report on or off. Header and "
+            "footer always go together. Turning a pair off deletes the controls in it: "
+            "confirm=true is required if there are any. Returns the sections the object has."
+        ),
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "db_path": {"type": "string", "description": "Path to .accdb/.mdb file"},
+                "object_type": {"type": "string", "enum": ["form", "report"]},
+                "object_name": {"type": "string", "description": "Form/report name"},
+                "header_footer": {"type": "boolean", "description": "Form header/footer or report header/footer. Omit to leave as is"},
+                "page_header_footer": {"type": "boolean", "description": "Page header/footer. Omit to leave as is"},
+                "confirm": {"type": "boolean", "default": False, "description": "Required to delete the controls in a pair that is turned off"},
+            },
+            "required": ["db_path", "object_type", "object_name"],
+        },
+    ),
     # -- Build form (auto-layout) -------------------------------------------
     types.Tool(
         name="access_build_form",
@@ -1137,7 +1205,7 @@ TOOLS = [
                         "See access_tips('design') for the full guide."
                     ),
                 },
-                "overwrite": {"type": "boolean", "default": False, "description": "Delete an existing form of the same name first."},
+                "overwrite": {"type": "boolean", "default": False, "description": "Delete an existing form of the same name first. Without it, an existing name is an error"},
                 "skip_lint": {"type": "boolean", "description": "Suppress the embedded UI lint of the result (default false)."},
             },
             "required": ["db_path", "form_name"],
@@ -1380,7 +1448,7 @@ TOOLS = [
                     "type": "string",
                     "description": (
                         "Optional. Read this section instead of the form/report: "
-                        "number 0-8 or name ('Detail', 'FormHeader', 'PageHeader', ...)."
+                        "number 0-24 or name ('Detail', 'FormHeader', 'PageHeader', ...)."
                     ),
                 },
             },
@@ -1473,7 +1541,7 @@ TOOLS = [
     # -- Tips / knowledge base -----------------------------------------------
     types.Tool(
         name="access_tips",
-        description="Tips and gotchas for working with Access via MCP. Topics: eval, controls, gotchas, sql, vbe, compile, design_vbe, macros, lint, layout, design, subform_tabcontrol. Without topic returns the list.",
+        description="Tips and gotchas for working with Access via MCP. Topics: eval, controls, gotchas, sql, vbe, compile, design_vbe, macros, lint, layout, design, subform_tabcontrol, reports. Without topic returns the list.",
         inputSchema={
             "type": "object",
             "properties": {

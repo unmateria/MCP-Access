@@ -95,11 +95,12 @@ SECTION_MAP: dict[str, int] = {
     "footer": 2, "formfooter": 2, "reportfooter": 2,
     "pageheader": 3,
     "pagefooter": 4,
-    "grouplevel1header": 5, "group1header": 5,
-    "grouplevel1footer": 6, "group1footer": 6,
-    "grouplevel2header": 7, "group2header": 7,
-    "grouplevel2footer": 8, "group2footer": 8,
 }
+# A report has up to 10 group levels: headers 5, 7, 9... and footers 6, 8, 10...
+for _level in range(1, 11):
+    for _prefix in ("grouplevel", "group"):
+        SECTION_MAP[f"{_prefix}{_level}header"] = 3 + 2 * _level
+        SECTION_MAP[f"{_prefix}{_level}footer"] = 4 + 2 * _level
 
 # ---------------------------------------------------------------------------
 # DAO field types and constants

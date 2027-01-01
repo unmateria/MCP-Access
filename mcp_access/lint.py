@@ -40,7 +40,7 @@ from .design_defaults import GRID as _GRID, MARGIN_X as _MARGIN_X, snap as _snap
 # the others are named blocks. Each carries `Name =` and `Height =`.
 _SECTION_BEGIN_RE = re.compile(
     r"^Begin\s+(FormHeader|FormFooter|PageHeader|PageFooter|"
-    r"ReportHeader|ReportFooter|GroupHeader\d*|GroupFooter\d*|Section)\s*$",
+    r"ReportHeader|ReportFooter|BreakHeader|BreakFooter|Section)\s*$",
     re.IGNORECASE,
 )
 _TOP_BEGIN_RE = re.compile(r"^Begin\s+(?:Form|Report)\s*$", re.IGNORECASE)

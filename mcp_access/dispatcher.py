@@ -27,6 +27,7 @@ from .code import (
 )
 from .build_form import ac_build_form
 from .format_conditions import ac_manage_format_conditions
+from .sections import ac_create_report, ac_create_group_level, ac_set_header_footer
 from .database import (
     ac_create_database, ac_create_table, ac_alter_table, ac_table_info,
 )
@@ -567,6 +568,41 @@ def call_tool_sync(name: str, arguments: dict) -> str:
                 has_header=bool(arguments.get("has_header", False)),
                 record_source=arguments.get("record_source"),
                 default_view=arguments.get("default_view"),
+            )
+            text = json.dumps(result, ensure_ascii=False, indent=2)
+
+        elif name == "access_create_report":
+            result = ac_create_report(
+                arguments["db_path"],
+                arguments["report_name"],
+                record_source=arguments.get("record_source"),
+                report_header=arguments.get("report_header"),
+                page_header=arguments.get("page_header"),
+            )
+            text = json.dumps(result, ensure_ascii=False, indent=2)
+
+        elif name == "access_create_group_level":
+            result = ac_create_group_level(
+                arguments["db_path"],
+                arguments["report_name"],
+                arguments["expression"],
+                header=bool(arguments.get("header", False)),
+                footer=bool(arguments.get("footer", False)),
+                sort_order=arguments.get("sort_order"),
+                group_on=arguments.get("group_on"),
+                group_interval=arguments.get("group_interval"),
+                keep_together=arguments.get("keep_together"),
+            )
+            text = json.dumps(result, ensure_ascii=False, indent=2)
+
+        elif name == "access_set_header_footer":
+            result = ac_set_header_footer(
+                arguments["db_path"],
+                arguments["object_type"],
+                arguments["object_name"],
+                header_footer=arguments.get("header_footer"),
+                page_header_footer=arguments.get("page_header_footer"),
+                confirm=bool(arguments.get("confirm", False)),
             )
             text = json.dumps(result, ensure_ascii=False, indent=2)
 

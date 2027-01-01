@@ -331,6 +331,26 @@ _TIPS: dict[str, str] = {
         "Always verify: access_lint_form (verdict PASS, and no generic_font /\n"
         "  hierarchy info) + access_screenshot for the actual look."
     ),
+    "reports": (
+        "Build a grouped report without VBA:\n"
+        "  1. access_create_report(report_name, record_source, report_header=true)\n"
+        "  2. access_create_group_level(report_name, expression='Region', header=true, footer=true)\n"
+        "     Returns header_section and footer_section (5 and 6 for the first level).\n"
+        "     Once per level, outermost first. Without header and footer it only sorts.\n"
+        "  3. access_create_control(object_type='report', props={section: 5, ControlSource: 'Region', ...})\n"
+        "     Totals: a text box with ControlSource '=Sum([Amount])' in a group or report footer.\n"
+        "  4. access_set_form_property(object_type='report', section=5, props={Height: 420})\n"
+        "     New sections are tall: set the Height of each one.\n"
+        "  5. access_screenshot or access_output_report to check the result.\n\n"
+        "Sections: 0=Detail, 1/2=report header/footer, 3/4=page header/footer, then a\n"
+        "  header and a footer per group level (5/6, 7/8, ... up to level 10), or by name:\n"
+        "  'GroupLevel1Header'. In the results, 'level' counts from 0, as Access does.\n"
+        "An expression needs the leading '=': '=Year([OrderDate])'.\n"
+        "The header/footer of a group level can't be added later, and a level can't be\n"
+        "  deleted: create the report again.\n"
+        "access_set_header_footer turns the report or page header/footer of an existing\n"
+        "  form/report on or off. Turning a pair off deletes the controls in it."
+    ),
     "subform_tabcontrol": (
         "SubForm inside TabControl Page — BROKEN LAYOUT workaround:\n"
         "  Access recalculates TabControl positions when a SubForm exists inside a Page,\n"

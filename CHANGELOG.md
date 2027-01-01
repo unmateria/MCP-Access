@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.7.71 — 2027-01-01
+
+### Reports without VBA (issue #50)
+
+Requested and designed by
+[@TvanStiphout-Home](https://github.com/TvanStiphout-Home) (Tom van Stiphout):
+**thank you Tom!** Three new tools (**73**).
+
+- **New `access_create_report`**: an empty report, with or without report and
+  page header/footer. Returns the sections it really has, since a template
+  report can change them.
+- **New `access_create_group_level`**: groups or sorts by a field or an
+  expression, and returns the section numbers to add controls to. If an option
+  is not valid, nothing is added.
+- **New `access_set_header_footer`**: turns the form/report or page
+  header/footer on or off, on existing forms and reports. Turning one off
+  deletes its controls and Access does not ask, so `confirm=true` is required
+  when there are any.
+- Sections of group levels 3 to 10 can be used by name (`GroupLevel3Header`).
+- New `access_tips('reports')`.
+
+### Fixed
+
+- **`access_create_form` replaced an existing form of the same name without
+  saying so**, and so did `access_build_form` without `overwrite=true`. They now
+  refuse. Use `overwrite=true`, or delete the form first.
+- `access_lint_form` reported controls in different group headers/footers of a
+  report as overlapping.
+- Verified against real Access; pinned by `tests/test_issue50_reports.py` and
+  `tests/test_lint.py`.
+
 ## 0.7.70 — 2027-01-01
 
 ### Conditional formatting without VBA (issue #51)
