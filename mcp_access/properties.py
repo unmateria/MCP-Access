@@ -7,7 +7,7 @@ from typing import Any, Optional
 
 from .core import _Session, log
 from .constants import STARTUP_PROPS
-from .helpers import coerce_prop, serialize_value
+from .helpers import coerce_named_prop, coerce_prop, serialize_value
 
 
 # DAO property type constants.  bool must be tested BEFORE int because
@@ -39,6 +39,21 @@ def _infer_db_type(value: Any) -> int:
     return _DB_TEXT
 
 
+def _coerce_dao(owner: Any, name: str, value: Any,
+                prop_type: Optional[int] = None) -> Any:
+    """Coerce a value for a DAO property of `owner` (a Database or Field).
+    An existing property's own type decides, then `prop_type`, then the name."""
+    try:
+        prop_type = owner.Properties(name).Type
+    except Exception:
+        pass  # Doesn't exist yet
+    if prop_type is None:
+        return coerce_named_prop(name, value)
+    if isinstance(value, str) and prop_type in (_DB_TEXT, _DB_MEMO):
+        return value
+    return coerce_prop(value)
+
+
 def ac_get_db_property(db_path: str, name: str) -> dict:
     """Reads a database property or an Access application option."""
     app = _Session.connect(db_path)
@@ -65,7 +80,7 @@ def ac_set_db_property(
     """Sets a database property or an Access application option."""
     app = _Session.connect(db_path)
     db = app.CurrentDb()
-    coerced = coerce_prop(value)
+    coerced = _coerce_dao(db, name, value, prop_type)
 
     # Try DB-level property
     try:
@@ -138,7 +153,7 @@ def ac_set_field_property(
     except Exception as exc:
         raise ValueError(f"Field '{field_name}' not found in '{table_name}': {exc}")
 
-    coerced = coerce_prop(value)
+    coerced = _coerce_dao(fld, property_name, value)
 
     # Try to set existing property
     try:

@@ -17,7 +17,7 @@ from .constants import (
     CTRL_TYPE_BY_NAME, SECTION_MAP, COM_CTRL_TYPE,
 )
 from .helpers import (
-    coerce_prop, serialize_value, read_tmp, write_tmp,
+    coerce_named_prop, coerce_prop, serialize_value, read_tmp, write_tmp,
     join_wrapped_value, decode_access_escapes, text_matches,
 )
 from .design_defaults import snap as _snap_grid
@@ -725,7 +725,7 @@ def ac_create_control(
 
         errors: dict[str, str] = {}
         for key, val in props.items():
-            cv = coerce_prop(val)
+            cv = coerce_named_prop(key, val)
             try:
                 setattr(ctrl, key, cv)
                 continue
@@ -1066,7 +1066,7 @@ def ac_set_control_props(
         ctrl = obj.Controls(control_name)
         for key, val in props.items():
             try:
-                setattr(ctrl, key, coerce_prop(val))
+                setattr(ctrl, key, coerce_named_prop(key, val))
                 applied.append(key)
             except Exception as exc:
                 errors[key] = str(exc)
@@ -1134,7 +1134,7 @@ def ac_set_form_property(
             obj = _get_section_obj(obj, section)
         for key, val in props.items():
             try:
-                setattr(obj, key, coerce_prop(val))
+                setattr(obj, key, coerce_named_prop(key, val))
                 applied.append(key)
             except Exception as exc:
                 errors[key] = str(exc)
@@ -1448,7 +1448,7 @@ def ac_set_multiple_controls(
                 ctrl = obj.Controls(ctrl_name)
                 for key, val in ctrl_props.items():
                     try:
-                        setattr(ctrl, key, coerce_prop(val))
+                        setattr(ctrl, key, coerce_named_prop(key, val))
                         applied.append(key)
                     except Exception as exc:
                         errors[key] = str(exc)

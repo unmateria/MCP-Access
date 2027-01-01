@@ -2,6 +2,7 @@
 Shared helpers: temp file I/O, binary section handling, value coercion, text matching.
 """
 
+import functools
 import os
 import re
 import tempfile
@@ -298,6 +299,47 @@ def coerce_prop(value: Any) -> Any:
         except ValueError:
             pass
     return value
+
+
+# LIBID of the Access object library.  Its version has been 9.0 since Access 2000.
+_ACCESS_LIBID = "{4AFFC9A0-5F99-101B-AF4E-00AA003F0F07}"
+
+
+@functools.lru_cache(maxsize=1)
+def _text_property_names() -> frozenset:
+    """Lower-case names of the properties Access declares as String.
+
+    Read once from the registered Access type library.  A name that is a String
+    on one object and another type elsewhere (only Value and Description) is
+    left out.  Without a type library the set is empty: everything is coerced.
+    """
+    try:
+        import pythoncom
+        lib = pythoncom.LoadRegTypeLib(_ACCESS_LIBID, 9, 0, 0)
+        types: dict = {}
+        for i in range(lib.GetTypeInfoCount()):
+            info = lib.GetTypeInfo(i)
+            attr = info.GetTypeAttr()
+            for f in range(attr.cFuncs):
+                func = info.GetFuncDesc(f)
+                if func.invkind == pythoncom.INVOKE_PROPERTYPUT and func.args:
+                    name = info.GetNames(func.memid)[0].lower()
+                    types.setdefault(name, set()).add(func.args[-1][0])
+        return frozenset(n for n, t in types.items() if t == {pythoncom.VT_BSTR})
+    except Exception as exc:
+        log.warning("Access type library not readable, text properties "
+                    "will be coerced: %s", exc)
+        return frozenset()
+
+
+def coerce_named_prop(name: str, value: Any) -> Any:
+    """coerce_prop, except that text for a String property stays as it is.
+
+    Otherwise Caption "No" is stored as "False", and Tag "007" as "7".
+    """
+    if isinstance(value, str) and name.lower() in _text_property_names():
+        return value
+    return coerce_prop(value)
 
 
 def text_matches(needle: str, haystack: str, match_case: bool, use_regex: bool) -> bool:
