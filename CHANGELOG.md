@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.7.70 — 2027-01-01
+
+### Conditional formatting without VBA (issue #51)
+
+Requested and designed by
+[@TvanStiphout-Home](https://github.com/TvanStiphout-Home) (Tom van Stiphout):
+**thank you Tom!** One new tool (**70**).
+
+- **New `access_manage_format_conditions`**: lists, adds or deletes the
+  conditional formatting rules of a text box or combo box, on forms and
+  reports. Until now this needed `access_run_vba`, which is off by default.
+- Rules test the field's value, an expression, or whether the control has the
+  focus, and set colours, bold, italic, underline and enabled.
+- Deletions return the deleted rules, so they can be put back. If a property of
+  a new rule is not valid, nothing is added.
+- Data bars made in Access are listed, but can't be created yet.
+- Verified against real Access; pinned by
+  `tests/test_issue51_format_conditions.py`.
+
 ## 0.7.69 — 2027-01-01
 
 Both reported and fixed by

@@ -27,7 +27,7 @@ MCP server for reading and editing Microsoft Access databases (`.accdb`/`.mdb`) 
 - **Caches**: `_parsed_controls_cache` (control parsing) and `_Session._cm_cache` (CodeModule COM objects — live COM proxies). Both invalidated on DB switch, object modification, and design operations. There is **no** Python-side cache of VBE text: `_cm_all_code()` always reads via `cm.Lines(1, total)` so external edits (manual VBE edits, Ctrl+Z, add-ins) are picked up immediately. See issue #26 for the reason this cache was removed.
 - **Binary section handling**: `ac_get_code` strips PrtMip/PrtDevMode/RecSrcDt/GUID/NameMap from form/report exports; `ac_set_code` restores them automatically before import — per owner and anchored, see "Binary block restore" below.
 
-## Tools (69 total)
+## Tools (70 total)
 
 | Category | Tools |
 |----------|-------|
@@ -35,7 +35,7 @@ MCP server for reading and editing Microsoft Access databases (`.accdb`/`.mdb`) 
 | **Objects** | `access_list_objects`, `access_get_code`, `access_set_code`, `access_export_structure`, `access_delete_object`, `access_create_form`, `access_build_form`, `access_clone_object` |
 | **SQL/Tables** | `access_execute_sql`, `access_execute_batch`, `access_table_info`, `access_search_queries`, `access_search_data`, `access_create_table`, `access_alter_table` |
 | **VBE line-level** | `access_vbe_get_lines`, `access_vbe_get_proc`, `access_vbe_module_info`, `access_vbe_replace_lines`, `access_vbe_find`, `access_vbe_search_all`, `access_vbe_replace_proc`, `access_vbe_patch_proc`, `access_vbe_append` |
-| **Controls** | `access_list_controls`, `access_get_control`, `access_search_controls`, `access_create_control`, `access_delete_control`, `access_set_control_props`, `access_set_multiple_controls`, `access_manage_tab_order` |
+| **Controls** | `access_list_controls`, `access_get_control`, `access_search_controls`, `access_create_control`, `access_delete_control`, `access_set_control_props`, `access_set_multiple_controls`, `access_manage_tab_order`, `access_manage_format_conditions` |
 | **UI lint** | `access_lint_form` |
 | **DB Properties** | `access_get_db_property`, `access_set_db_property`, `access_get_form_property`, `access_set_form_property` |
 | **Text Export/Import** | `access_export_text`, `access_import_text` |
@@ -270,6 +270,20 @@ Access type library, read once; do NOT replace that with a hard-coded list. DAO
 properties go through `properties._coerce_dao`: the existing property's `Type`,
 then `prop_type`, then the name. `_TEXT_DAO_PROPS` holds only the two names the
 type library cannot settle.
+
+### Conditional formatting (v0.7.70)
+
+`format_conditions.py`. Measured on Access (Microsoft 365):
+
+- Only text boxes and combo boxes have `FormatConditions`; reading it on any
+  other control raises. The limit is about 50 rules per control.
+- `_add_arguments` checks the arguments before opening the form because Access
+  does not help: a missing expression is reported as "wrong number of
+  arguments", and an `expression2` that isn't needed is dropped in silence.
+- Expressions are **text, never coerced** (`"0"` must not become `False`).
+  Access itself adds the quotes to a bare `Open`.
+- When several rules are true only the first one is applied.
+- A rule whose property fails is deleted again: nothing half-made is saved.
 
 ### Header/footer commands are toggles (v0.7.69)
 

@@ -1,5 +1,5 @@
 """
-MCP Tool definitions (69 tools) and schema utilities.
+MCP Tool definitions (70 tools) and schema utilities.
 """
 
 import mcp.types as types
@@ -1638,6 +1638,41 @@ TOOLS = [
                 },
             },
             "required": ["db_path", "object_type", "object_name", "action"],
+        },
+    ),
+    # -- Conditional formatting ----------------------------------------------
+    types.Tool(
+        name="access_manage_format_conditions",
+        description=(
+            "Lists, adds or deletes the conditional formatting rules of a text box or "
+            "combo box on a form/report. No VBA execution needed. Actions: 'list', 'add' "
+            "(at the end), 'delete' (one rule, by index) and 'delete_all'. When several rules "
+            "are true, Access applies only the first one. Deletions return the deleted rules. Example, overdue orders in red: action='add', "
+            "type='expression', expression1='[ShippedDate] Is Null And "
+            "[RequiredDate]<Date()', props={ForeColor: 255, FontBold: true}."
+        ),
+        inputSchema={
+            "type": "object",
+            "properties": {
+                "db_path": {"type": "string", "description": "Path to .accdb/.mdb file"},
+                "object_type": {"type": "string", "enum": ["form", "report"]},
+                "object_name": {"type": "string", "description": "Form/report name"},
+                "control_name": {"type": "string", "description": "Text box or combo box name"},
+                "action": {"type": "string", "enum": ["list", "add", "delete", "delete_all"]},
+                "type": {"type": "string", "enum": ["field_value", "expression", "has_focus"],
+                         "description": "[add] What the rule tests: the control's value, any expression, or whether the control has the focus"},
+                "operator": {"type": "string",
+                             "enum": ["between", "not_between", "equal", "not_equal", "greater_than",
+                                      "less_than", "greater_than_or_equal", "less_than_or_equal"],
+                             "description": "[add] Required for field_value only"},
+                "expression1": {"type": "string",
+                                "description": "[add] Value to compare with, or the expression. As text: 0, \"Open\", #1/31/2026#, [OtherField]"},
+                "expression2": {"type": "string", "description": "[add] Second value, for between / not_between only"},
+                "props": {"type": "object",
+                          "description": "[add] BackColor, ForeColor (BGR Long: red=255), FontBold, FontItalic, FontUnderline, Enabled"},
+                "index": {"type": "integer", "description": "[delete] Which rule, counted from 0 as in 'list'"},
+            },
+            "required": ["db_path", "object_type", "object_name", "control_name", "action"],
         },
     ),
     types.Tool(

@@ -26,6 +26,7 @@ from .code import (
     ac_create_form, ac_export_structure, ac_clone_object,
 )
 from .build_form import ac_build_form
+from .format_conditions import ac_manage_format_conditions
 from .database import (
     ac_create_database, ac_create_table, ac_alter_table, ac_table_info,
 )
@@ -745,6 +746,23 @@ def call_tool_sync(name: str, arguments: dict) -> str:
                 arguments["action"],
                 tab_order=arguments.get("tab_order"),
                 section=arguments.get("section"),
+            )
+            text = json.dumps(result, ensure_ascii=False, indent=2)
+
+        # -- Conditional formatting ---------------------------------------
+        elif name == "access_manage_format_conditions":
+            result = ac_manage_format_conditions(
+                arguments["db_path"],
+                arguments["object_type"],
+                arguments["object_name"],
+                arguments["control_name"],
+                arguments["action"],
+                rule_type=arguments.get("type"),
+                operator=arguments.get("operator"),
+                expression1=arguments.get("expression1"),
+                expression2=arguments.get("expression2"),
+                props=arguments.get("props"),
+                index=arguments.get("index"),
             )
             text = json.dumps(result, ensure_ascii=False, indent=2)
 

@@ -1,0 +1,159 @@
+"""
+Issue #51: list, add and delete conditional formatting rules without VBA.
+
+Pure Python: a fake Access, no COM server started.
+
+    python -m pytest tests/test_issue51_format_conditions.py
+"""
+
+import json
+import os
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from mcp_access import dispatcher, format_conditions as fc           # noqa: E402
+from mcp_access.tools import coerce_arguments                       # noqa: E402
+
+
+class Rule:
+    def __init__(self, owner, kind, operator=0, expression1="", expression2=""):
+        self.__dict__.update(
+            owner=owner, Type=kind, Operator=operator, Expression1=expression1,
+            Expression2=expression2, BackColor=16777215, ForeColor=0, FontBold=False,
+            FontItalic=False, FontUnderline=False, Enabled=True)
+
+    def __setattr__(self, name, value):
+        if value == "bad":
+            raise RuntimeError("Type mismatch")
+        self.__dict__[name] = value
+
+    def Delete(self):
+        self.owner.rules.remove(self)
+
+
+class Conditions:
+    def __init__(self):
+        self.rules = []
+
+    Count = property(lambda self: len(self.rules))
+
+    def Item(self, index):
+        return self.rules[index]
+
+    def Add(self, *args):
+        self.rules.append(Rule(self, *args))
+        return self.rules[-1]
+
+    def Delete(self):
+        self.rules.clear()
+
+
+class Control:
+    ControlType = 109
+
+    def __init__(self):
+        self.FormatConditions = Conditions()
+
+
+class Label:
+    ControlType = 100
+
+
+@pytest.fixture
+def run(monkeypatch):
+    controls = {"txtDue": Control(), "lblDue": Label()}
+    form = type("Form", (), {"Controls": staticmethod(controls.__getitem__)})
+    monkeypatch.setattr(fc._Session, "connect", lambda *a, **k: None)
+    for name in ("_open_in_design", "_save_and_close", "invalidate_object_caches"):
+        monkeypatch.setattr(fc, name, lambda *a, **k: None)
+    monkeypatch.setattr(fc, "_get_design_obj", lambda *a: form)
+
+    def call(action, control="txtDue", **kwargs):
+        return fc.ac_manage_format_conditions(
+            "db", "form", "frmOrders", control, action, **kwargs)
+    return call
+
+
+def test_add_then_list(run):
+    added = run("add", rule_type="expression", expression1="[Due]<Date()",
+                props={"forecolor": "255", "FontBold": "true"})
+    assert added["count"] == 1
+    assert added["added"]["expression1"] == "[Due]<Date()"
+    assert added["added"]["props"]["ForeColor"] == 255
+    assert added["added"]["props"]["FontBold"] is True
+    run("add", rule_type="field_value", operator="between", expression1="1", expression2="5")
+    rules = run("list")["rules"]
+    assert [r["index"] for r in rules] == [0, 1]
+    assert rules[0] == added["added"]
+    assert (rules[1]["operator"], rules[1]["expression1"], rules[1]["expression2"]) == (
+        "between", "1", "5")
+
+
+@pytest.mark.parametrize("text", ["0", "No", "007", 0])
+def test_expressions_stay_text(run, text):
+    rule = run("add", rule_type="field_value", operator="equal", expression1=text)["added"]
+    assert rule["expression1"] == str(text)
+
+
+@pytest.mark.parametrize("kwargs,message", [
+    ({}, "needs type"),
+    ({"rule_type": "data_bar"}, "needs type"),
+    ({"rule_type": "field_value", "expression1": "1"}, "needs operator"),
+    ({"rule_type": "field_value", "operator": "between", "expression1": "1"}, "needs expression2"),
+    ({"rule_type": "field_value", "operator": "equal"}, "needs expression1"),
+    ({"rule_type": "field_value", "operator": "equal", "expression1": "1",
+      "expression2": "2"}, "takes no expression2"),
+    ({"rule_type": "expression", "expression1": " "}, "needs expression1"),
+    ({"rule_type": "expression", "operator": "equal", "expression1": "1"}, "takes no operator"),
+    ({"rule_type": "has_focus", "expression1": "1"}, "takes no expression1"),
+    ({"rule_type": "has_focus", "props": {"Visible": False}}, "Unknown props"),
+])
+def test_wrong_arguments_are_rejected(run, kwargs, message):
+    with pytest.raises(ValueError, match=message):
+        run("add", **kwargs)
+    assert run("list")["count"] == 0
+
+
+def test_rule_is_removed_when_a_property_fails(run):
+    run("add", rule_type="has_focus")
+    with pytest.raises(ValueError, match="Nothing was added"):
+        run("add", rule_type="expression", expression1="True", props={"BackColor": "bad"})
+    assert [r["type"] for r in run("list")["rules"]] == ["has_focus"]
+
+
+def test_delete(run):
+    for text in ("1", "2", "3"):
+        run("add", rule_type="expression", expression1=text)
+    result = run("delete", index=1)
+    assert (result["deleted"]["expression1"], result["count"]) == ("2", 2)
+    for index in (-1, 2):
+        with pytest.raises(ValueError, match="No rule"):
+            run("delete", index=index)
+    with pytest.raises(ValueError, match="needs index"):
+        run("delete")
+    result = run("delete_all")
+    assert [r["expression1"] for r in result["deleted"]] == ["1", "3"]
+    assert result["count"] == 0
+
+
+def test_data_bar_made_in_access_is_listed(run):
+    fc._get_design_obj().Controls("txtDue").FormatConditions.Add(3)
+    assert run("list")["rules"] == [{"index": 0, "type": "data_bar"}]
+
+
+def test_control_without_conditional_formatting(run):
+    with pytest.raises(ValueError, match="is a Label"):
+        run("list", control="lblDue")
+
+
+def test_client_that_sends_everything_as_text(run):
+    name = "access_manage_format_conditions"
+    text = dispatcher.call_tool_sync(name, coerce_arguments(name, {
+        "db_path": "db", "object_type": "form", "object_name": "frmOrders",
+        "control_name": "txtDue", "action": "add", "type": "field_value",
+        "operator": "equal", "expression1": "0", "props": '{"Enabled": "false"}'}))
+    added = json.loads(text)["added"]
+    assert added["expression1"] == "0" and added["props"]["Enabled"] is False
