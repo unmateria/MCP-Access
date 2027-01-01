@@ -298,6 +298,11 @@ def ac_decompile_compact(db_path: str) -> dict:
         )  # acCmdCompileAndSaveAllModules
     except Exception:
         pass  # compiling is not critical for the compact
+    # RunCommand doesn't raise on a compile error, so ask Access for the result.
+    try:
+        compiled = bool(app2.IsCompiled)
+    except Exception:
+        compiled = None  # unknown
     try:
         app2.CloseCurrentDatabase()
     except Exception:
@@ -341,11 +346,18 @@ def ac_decompile_compact(db_path: str) -> dict:
     _Session.reopen(resolved)
 
     saved = original_size - compacted_size
-    return {
+    result = {
         "original_size": original_size,
         "decompile_size": decompile_size,
         "compacted_size": compacted_size,
         "saved_bytes": saved,
         "saved_pct": round(saved / original_size * 100, 1) if original_size > 0 else 0,
         "status": "decompiled_and_compacted",
+        "compiled": compiled,
     }
+    if compiled is False:
+        result["note"] = (
+            "The database was compacted, but its VBA code does not compile. "
+            "Use access_compile_vba to find the error."
+        )
+    return result
