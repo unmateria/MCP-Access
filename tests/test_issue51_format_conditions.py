@@ -23,7 +23,9 @@ class Rule:
         self.__dict__.update(
             owner=owner, Type=kind, Operator=operator, Expression1=expression1,
             Expression2=expression2, BackColor=16777215, ForeColor=0, FontBold=False,
-            FontItalic=False, FontUnderline=False, Enabled=True)
+            FontItalic=False, FontUnderline=False, Enabled=True, ShowBarOnly=False,
+            ShortestBarLimit=0, ShortestBarValue=expression1, LongestBarLimit=0,
+            LongestBarValue="")
 
     def __setattr__(self, name, value):
         if value == "bad":
@@ -100,7 +102,7 @@ def test_expressions_stay_text(run, text):
 
 @pytest.mark.parametrize("kwargs,message", [
     ({}, "needs type"),
-    ({"rule_type": "data_bar"}, "needs type"),
+    ({"rule_type": "colour_scale"}, "needs type"),
     ({"rule_type": "field_value", "expression1": "1"}, "needs operator"),
     ({"rule_type": "field_value", "operator": "between", "expression1": "1"}, "needs expression2"),
     ({"rule_type": "field_value", "operator": "equal"}, "needs expression1"),
@@ -110,6 +112,12 @@ def test_expressions_stay_text(run, text):
     ({"rule_type": "expression", "operator": "equal", "expression1": "1"}, "takes no operator"),
     ({"rule_type": "has_focus", "expression1": "1"}, "takes no expression1"),
     ({"rule_type": "has_focus", "props": {"Visible": False}}, "Unknown props"),
+    ({"rule_type": "has_focus", "props": {"ShowBarOnly": True}}, "Unknown props"),
+    ({"rule_type": "data_bar", "expression1": "1"}, "takes no expression1"),
+    ({"rule_type": "data_bar", "props": {"FontBold": True}}, "Unknown props"),
+    ({"rule_type": "data_bar", "props": {"ShortestBarLimit": 7}}, "must be one of"),
+    ({"rule_type": "data_bar", "props": {"LongestBarLimit": "number"}}, "goes together"),
+    ({"rule_type": "data_bar", "props": {"LongestBarValue": "9"}}, "goes together"),
 ])
 def test_wrong_arguments_are_rejected(run, kwargs, message):
     with pytest.raises(ValueError, match=message):
@@ -139,9 +147,32 @@ def test_delete(run):
     assert result["count"] == 0
 
 
-def test_data_bar_made_in_access_is_listed(run):
-    fc._get_design_obj().Controls("txtDue").FormatConditions.Add(3)
-    assert run("list")["rules"] == [{"index": 0, "type": "data_bar"}]
+def test_data_bar(run):
+    plain = run("add", rule_type="data_bar")["added"]
+    assert plain == {"index": 0, "type": "data_bar", "props": {
+        "BackColor": 16777215, "ShowBarOnly": False,
+        "ShortestBarLimit": "automatic", "LongestBarLimit": "automatic"}}
+    props = {"BackColor": 65280, "ShowBarOnly": True, "ShortestBarLimit": "number",
+             "ShortestBarValue": "0", "LongestBarLimit": "percent", "LongestBarValue": "90"}
+    assert run("add", rule_type="data_bar", props=props)["added"]["props"] == props
+    bar = fc._get_design_obj().Controls("txtDue").FormatConditions.Item(1)
+    assert (bar.ShortestBarLimit, bar.ShortestBarValue, bar.LongestBarLimit) == (1, "0", 2)
+
+
+def test_warning_for_a_rule_after_a_data_bar(run):
+    assert "warning" not in run("add", rule_type="has_focus")
+    assert "warning" not in run("add", rule_type="data_bar")
+    assert "after a data bar" in run("add", rule_type="has_focus")["warning"]
+
+
+def test_a_deleted_rule_can_be_added_again(run):
+    run("add", rule_type="data_bar", props={"LongestBarLimit": "number", "LongestBarValue": 50})
+    run("add", rule_type="field_value", operator="between", expression1="1", expression2="2")
+    before = run("list")["rules"]
+    for rule in run("delete_all")["deleted"]:
+        rule.pop("index")
+        run("add", rule_type=rule.pop("type"), **rule)
+    assert run("list")["rules"] == before
 
 
 def test_control_without_conditional_formatting(run):

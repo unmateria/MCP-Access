@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.72 — 2027-01-01
+
+### Data bars (issue #51)
+
+Completes the conditional formatting of v0.7.70. No new tool (still **73**).
+
+- **`access_manage_format_conditions` can add data bars** (`type='data_bar'`),
+  on forms and reports: colour, bar only or with the number, and where the
+  shortest and longest bar end (automatic, a number or a percentage).
+- `list` and the deletions now return the settings of a data bar, so it can be
+  put back.
+- **Rules after a data bar are never applied by Access**, without any error.
+  Adding one returns a `warning`; add the data bar last.
+- Verified against real Access; pinned by
+  `tests/test_issue51_format_conditions.py`.
+
 ## 0.7.71 — 2027-01-01
 
 ### Reports without VBA (issue #50)
