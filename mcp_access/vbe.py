@@ -6,7 +6,6 @@ only imports updated to point at the refactored package structure.
 """
 
 import difflib
-import html as html_mod
 import re
 import threading
 from typing import Any
@@ -596,9 +595,6 @@ def _apply_patches(
     for i, patch in enumerate(patches):
         find_text = patch["find"]
         replace_text = patch.get("replace", "")
-        # Decode HTML entities
-        find_text = html_mod.unescape(find_text)
-        replace_text = html_mod.unescape(replace_text)
         # Normalize line endings to CRLF (proc_code from VBE is always CRLF;
         # callers commonly send LF — without this the exact match below
         # always falls through to the ws-normalized fallback).
@@ -906,8 +902,7 @@ def _exec_single_replace(cm, object_type, object_name, start_line, count, new_co
             cm.DeleteLines(start_line, count)
     inserted = 0
     if new_code:
-        decoded = html_mod.unescape(new_code)
-        normalized = decoded.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\r\n")
+        normalized = new_code.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\r\n")
         pre_insert_total = total - count if count > 0 else total
         cm.InsertLines(start_line, normalized)
         # Ask VBE directly: splitlines() drops a trailing blank line that
@@ -1610,13 +1605,11 @@ def ac_vbe_append(
 
     cm = _get_code_module(app, object_type, object_name)
     total = cm.CountOfLines
-    # Decode HTML entities that MCP transport may have encoded (& → &amp; etc.)
-    decoded = html_mod.unescape(code)
     # Strip Option lines that would end up misplaced at the end of the module
-    decoded, option_warnings = _strip_option_lines(decoded)
-    if not decoded.strip():
+    code, option_warnings = _strip_option_lines(code)
+    if not code.strip():
         return "NOOP: code contained only Option lines (stripped to prevent misplacement)"
-    normalized = decoded.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\r\n")
+    normalized = code.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\r\n")
     cm.InsertLines(total + 1, normalized)
     inserted = cm.CountOfLines - total
     cache_key = f"{object_type}:{object_name}"

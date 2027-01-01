@@ -115,7 +115,7 @@ _TIPS: dict[str, str] = {
         "'Trust access to the VBA project object model' must be enabled in Trust Center.\n"
         "After design operations (set_control_props, create_control, delete_control),\n"
         "  close the form in Design view before accessing VBE CodeModule.\n"
-        "access_vbe_append: was encoding & as &amp; (fixed in v0.7.3 with html.unescape).\n\n"
+        "The write tools store code exactly as sent: HTML entities such as &amp; are not decoded.\n\n"
         "Reading VBA code:\n"
         "  For specific procedures: use access_vbe_get_proc (fast, precise).\n"
         "  For procedure index: use access_vbe_module_info first.\n"
