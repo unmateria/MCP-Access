@@ -805,7 +805,8 @@ TOOLS = [
         description=(
             "Removes orphan VBA p-code via /decompile, recompiles and compacts. "
             "Typical reduction 60-70% on heavily edited front-end files. "
-            "Use when the .accdb exceeds 30-40 MB without having local tables with data."
+            "Use when the .accdb exceeds 30-40 MB without having local tables with data. "
+            "The result has compiled=false if the VBA code does not compile."
         ),
         inputSchema={
             "type": "object",
