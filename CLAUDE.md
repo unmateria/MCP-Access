@@ -280,15 +280,23 @@ type library cannot settle.
 - `_add_arguments` checks the arguments before opening the form because Access
   does not help: a missing expression is reported as "wrong number of
   arguments", and an `expression2` that isn't needed is dropped in silence.
+- On a report Access refuses to set `Enabled`, so it is neither listed nor taken.
 - Expressions are **text, never coerced** (`"0"` must not become `False`).
   Access itself adds the quotes to a bare `Open`.
 - When several rules are true only the first one is applied. A data bar combines
-  with a rule before it, but no rule **after** a data bar is ever applied: `add`
-  appends, so it returns a `warning` in that case.
+  with a rule before it, but no rule **after** a data bar is ever applied: every
+  action returns a `warning` with the rules in that case.
 - Data bars (v0.7.72): `Add(3)` needs a dummy expression. `BackColor` is the
   colour of the bar. Access accepts a limit type that doesn't exist, so
   `_bar_props` checks it. The values are text or expressions, never coerced.
-- A rule whose property fails is deleted again: nothing half-made is saved.
+- `Modify` keeps the position and the formatting, also between a normal rule
+  and a data bar, and leaves the rule as it was if Access rejects the test. It is
+  not called on a data bar that stays one: it has no test to change.
+- **Access does not notice a `Modify`**: closing with `acSaveYes` right after it
+  loses the change without an error (measured; adding, deleting and setting a
+  property are noticed). That is why `sections._all_or_nothing_design` calls
+  `DoCmd.Save` and always closes with `acSaveNo`. Don't simplify it back. If
+  anything fails it closes without that save: nothing half-made is kept.
 
 ### Header/footer commands are toggles (v0.7.69)
 

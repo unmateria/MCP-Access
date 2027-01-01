@@ -5,7 +5,7 @@ Reports from scratch, group levels, and header/footer sections.
 from contextlib import contextmanager
 from typing import Any, Optional
 
-from .constants import AC_FORM, AC_REPORT, AC_SAVE_NO, AC_SAVE_YES
+from .constants import AC_FORM, AC_REPORT, AC_SAVE_NO
 from .controls import (
     _get_design_obj, _get_indexed, _get_section_obj, _has_section, _open_in_design,
 )
@@ -88,17 +88,18 @@ def set_header_footer(app: Any, obj: Any, object_type: str, pair: str, wanted: b
 def _all_or_nothing_design(app: Any, object_type: str, object_name: str):
     """Design view of an object, whose changes are discarded if the block fails.
 
-    Edits that were already pending are the user's: they are saved first.
+    Edits that were already pending are the user's: they are saved first.  The
+    changes need an explicit Save: Access doesn't notice some of them
+    (FormatCondition.Modify), and closing with acSaveYes would lose those.
     """
     ac_type = AC_FORM if object_type == "form" else AC_REPORT
     _open_in_design(app, object_type, object_name)
-    save = AC_SAVE_NO
     try:
         app.DoCmd.Save(ac_type, object_name)
         yield _get_design_obj(app, object_type, object_name)
-        save = AC_SAVE_YES
+        app.DoCmd.Save(ac_type, object_name)
     finally:
-        app.DoCmd.Close(ac_type, object_name, save)
+        app.DoCmd.Close(ac_type, object_name, AC_SAVE_NO)
         invalidate_object_caches(object_type, object_name)
 
 

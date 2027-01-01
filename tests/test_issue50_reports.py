@@ -50,7 +50,7 @@ class FakeApp:
 
     def __init__(self, *numbers):
         self.sections = {n: Section() for n in (0, *numbers)}
-        self.groups, self.commands, self.closed = [], [], []
+        self.groups, self.commands, self.log = [], [], []
         self.Name, self.DoCmd = "Report1", self
 
     def indexed(self, obj, prop, index):
@@ -77,12 +77,14 @@ class FakeApp:
         return level
 
     def Close(self, ac_type, name, save):
-        self.closed.append(save)
+        assert save == sections.AC_SAVE_NO
+        self.log.append("close")
 
     def Save(self, *args):
-        pass
+        self.log.append("save")
 
-    Rename = DeleteObject = Save
+    def Rename(self, *args):
+        pass
 
 
 @pytest.fixture
@@ -135,14 +137,14 @@ def test_group_levels(access):
     assert result["group_levels"][0]["header_section"] is None
     assert result["sections"] == ["Detail", "PageHeader", "PageFooter",
                                   "GroupLevel2Header", "GroupLevel2Footer"]
-    assert app.closed == [sections.AC_SAVE_YES] * 2
+    assert app.log == ["save", "save", "close"] * 2
 
 
 def test_group_level_is_discarded_when_a_property_fails(access):
     app = access()
     with pytest.raises(ValueError, match="Nothing was added"):
         sections.ac_create_group_level("db", "rptOrders", "Region", group_interval=-1)
-    assert app.closed == [sections.AC_SAVE_NO]
+    assert app.log == ["save", "close"]      # only what was there before
 
 
 @pytest.mark.parametrize("kwargs", [
@@ -151,7 +153,7 @@ def test_wrong_group_options(access, kwargs):
     app = access()
     with pytest.raises(ValueError, match="must be one of"):
         sections.ac_create_group_level("db", "rptOrders", "Region", **kwargs)
-    assert app.groups == [] and app.closed == []
+    assert app.groups == [] and app.log == []
 
 
 def test_header_footer_runs_the_toggle_only_if_needed(access):
@@ -168,7 +170,7 @@ def test_turning_off_a_pair_with_controls_needs_confirm(access):
     off = {"header_footer": False, "page_header_footer": False}
     with pytest.raises(ValueError, match="txtTotal.*confirm=true"):
         sections.ac_set_header_footer("db", "report", "rptOrders", **off)
-    assert app.commands == [] and app.closed == [sections.AC_SAVE_NO]
+    assert app.commands == [] and app.log == ["save", "close"]
     result = sections.ac_set_header_footer("db", "report", "rptOrders", confirm=True, **off)
     assert result["deleted_controls"] == ["txtTotal", "lblTotal"]
     assert result["sections"] == ["Detail"] and app.commands == [37, 182]

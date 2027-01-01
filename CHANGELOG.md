@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.7.73 — 2027-01-01
+
+### Changing a conditional formatting rule (issue #51)
+
+No new tool (still **73**).
+
+- **`access_manage_format_conditions` has a new action, `modify`.** It changes
+  the test, the formatting or both, and keeps the position of the rule, which
+  matters because Access applies only the first rule that is true. Before, a
+  rule had to be deleted and added again, and ended up last.
+- What is not passed stays as it was, and the previous rule is returned.
+- **Rules of a report could not be put back**: they were returned with
+  `Enabled`, which Access doesn't let anyone set on a report. It is no longer
+  listed there.
+- The warning about rules after a data bar, which Access never applies, now
+  also appears in `list` and says which rules they are.
+- Verified against real Access; pinned by
+  `tests/test_issue51_format_conditions.py`.
+
 ## 0.7.72 — 2027-01-01
 
 ### Data bars (issue #51)

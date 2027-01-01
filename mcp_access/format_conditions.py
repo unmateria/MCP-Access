@@ -5,9 +5,9 @@ Conditional formatting: the FormatConditions of a form/report control.
 from typing import Any, Optional
 
 from .constants import COM_CTRL_TYPE
-from .controls import _get_design_obj, _open_in_design, _save_and_close
-from .core import _Session, invalidate_object_caches
+from .core import _Session
 from .helpers import coerce_prop
+from .sections import _all_or_nothing_design
 
 # AcFormatConditionType
 _TYPES = {"field_value": 0, "expression": 1, "has_focus": 2, "data_bar": 3}
@@ -62,14 +62,22 @@ def _add_arguments(rule_type: Optional[str], operator: Optional[str],
     return args
 
 
-def _format_props(rule_type: str, props: Optional[dict]) -> dict:
+def _valid_props(rule_type: str, object_type: str) -> tuple:
+    if rule_type == "data_bar":
+        return _BAR_PROPS
+    # Access refuses to set Enabled on a report
+    return _PROPS if object_type == "form" else tuple(p for p in _PROPS if p != "Enabled")
+
+
+def _format_props(rule_type: str, object_type: str, props: Optional[dict]) -> dict:
     """Validated {property: value}, with the names spelled as Access does."""
     props = props or {}
-    valid = _BAR_PROPS if rule_type == "data_bar" else _PROPS
+    valid = _valid_props(rule_type, object_type)
     names = {name.lower(): name for name in valid}
     unknown = [key for key in props if key.lower() not in names]
     if unknown:
-        raise ValueError(f"Unknown props {unknown} for {rule_type}. Valid: {list(valid)}")
+        raise ValueError(
+            f"Unknown props {unknown} for {rule_type} on a {object_type}. Valid: {list(valid)}")
     result = {names[key.lower()]: val for key, val in props.items()}
     if rule_type == "data_bar":
         return _bar_props(result)
@@ -88,8 +96,9 @@ def _bar_props(props: dict) -> dict:
         if (limit == "automatic") == bool(value):
             raise ValueError(
                 f"{end}BarValue goes together with {end}BarLimit 'number' or 'percent'")
-        if value:
+        if f"{end}BarLimit" in props:
             result[f"{end}BarLimit"] = _BAR_LIMITS.index(limit)
+        if value:
             result[f"{end}BarValue"] = value
     return result
 
@@ -106,7 +115,7 @@ def _read_bar_props(cond: Any) -> dict:
     return props
 
 
-def _read_rule(conditions: Any, index: int) -> dict:
+def _read_rule(conditions: Any, index: int, object_type: str) -> dict:
     cond = conditions.Item(index)
     rule: dict = {"index": index, "type": _TYPE_NAMES.get(cond.Type, cond.Type)}
     if rule["type"] == "field_value":
@@ -118,25 +127,52 @@ def _read_rule(conditions: Any, index: int) -> dict:
     if rule["type"] == "data_bar":
         rule["props"] = _read_bar_props(cond)
     else:
-        rule["props"] = {name: getattr(cond, name) for name in _PROPS}
+        rule["props"] = {
+            name: getattr(cond, name) for name in _valid_props(rule["type"], object_type)}
     return rule
 
 
-def _add_rule(conditions: Any, args: tuple, props: dict) -> dict:
-    count = conditions.Count
+def _read_rules(conditions: Any, object_type: str) -> list[dict]:
+    return [_read_rule(conditions, i, object_type) for i in range(conditions.Count)]
+
+
+def _get_conditions(obj: Any, control_name: str) -> Any:
     try:
-        cond = conditions.Add(*args)
+        ctrl = obj.Controls(control_name)
+    except Exception as exc:
+        raise ValueError(f"Control '{control_name}' not found: {exc}")
+    try:
+        return ctrl.FormatConditions
+    except Exception:
+        kind = COM_CTRL_TYPE.get(ctrl.ControlType, ctrl.ControlType)
+        raise ValueError(
+            f"Only text boxes and combo boxes have conditional formatting; "
+            f"'{control_name}' is a {kind}") from None
+
+
+def _add_rule(conditions: Any, args: tuple) -> Any:
+    try:
+        return conditions.Add(*args)
     except Exception as exc:
         raise RuntimeError(
-            f"Access rejected the rule. The control has {count} already, "
+            f"Access rejected the rule. The control has {conditions.Count} already, "
             f"and the maximum is about 50. Access said: {exc}")
-    try:
-        for name, value in props.items():
+
+
+def _set_props(cond: Any, props: dict) -> None:
+    for name, value in props.items():
+        try:
             setattr(cond, name, value)
-    except Exception as exc:
-        cond.Delete()
-        raise ValueError(f"Nothing was added: could not set {name}={value!r}: {exc}")
-    return _read_rule(conditions, count)
+        except Exception as exc:
+            raise ValueError(f"Nothing was changed: could not set {name}={value!r}: {exc}")
+
+
+def _ignored_rules(rules: list[dict]) -> list[int]:
+    """Rules that Access never applies, because they come after a data bar."""
+    types = [rule["type"] for rule in rules]
+    if "data_bar" not in types:
+        return []
+    return [i for i in range(types.index("data_bar"), len(types)) if types[i] != "data_bar"]
 
 
 def ac_manage_format_conditions(
@@ -145,59 +181,61 @@ def ac_manage_format_conditions(
     expression1: Optional[str] = None, expression2: Optional[str] = None,
     props: Optional[dict] = None, index: Optional[int] = None,
 ) -> dict:
-    """Lists, adds or deletes the conditional formatting rules of a control.
+    """Lists, adds, modifies or deletes the conditional formatting rules of a control.
 
-    Deletions return the deleted rules, so they can be added again.
+    `modify` keeps the position of the rule, and whatever is not passed: the test
+    (type, operator and expressions, which go together) and each of the props.
+    Changed and deleted rules are returned as they were, so they can be put back.
     """
     if object_type not in ("form", "report"):
         raise ValueError("Only 'form' or 'report'")
-    if action not in ("list", "add", "delete", "delete_all"):
-        raise ValueError("action must be list, add, delete or delete_all")
-    if action == "add":
+    if action not in ("list", "add", "modify", "delete", "delete_all"):
+        raise ValueError("action must be list, add, modify, delete or delete_all")
+    if action in ("modify", "delete") and index is None:
+        raise ValueError(f"{action} needs index (see action=list)")
+    new_test = any(v is not None for v in (rule_type, operator, expression1, expression2))
+    if action == "modify" and not new_test and not props:
+        raise ValueError("modify needs a new test (type...) and/or props")
+    if action == "add" or (action == "modify" and new_test):
         args = _add_arguments(rule_type, operator, expression1, expression2)
-        props = _format_props(rule_type, props)
-    if action == "delete" and index is None:
-        raise ValueError("delete needs index (see action=list)")
+        props = _format_props(rule_type, object_type, props)
 
     app = _Session.connect(db_path)
-    _open_in_design(app, object_type, object_name)
-    try:
-        try:
-            ctrl = _get_design_obj(app, object_type, object_name).Controls(control_name)
-        except Exception as exc:
-            raise ValueError(f"Control '{control_name}' not found in '{object_name}': {exc}")
-        try:
-            conditions = ctrl.FormatConditions
-        except Exception:
-            kind = COM_CTRL_TYPE.get(ctrl.ControlType, ctrl.ControlType)
+    with _all_or_nothing_design(app, object_type, object_name) as obj:
+        conditions = _get_conditions(obj, control_name)
+        before = _read_rules(conditions, object_type)
+        if action in ("modify", "delete") and not 0 <= index < len(before):
             raise ValueError(
-                f"Only text boxes and combo boxes have conditional formatting; "
-                f"'{control_name}' is a {kind}") from None
-
-        result: dict = {"control": control_name, "action": action}
+                f"No rule {index}: '{control_name}' has {len(before)}, counted from 0")
         if action == "add":
-            after_bar = rule_type != "data_bar" and any(
-                conditions.Item(i).Type == _TYPES["data_bar"] for i in range(conditions.Count))
-            result["added"] = _add_rule(conditions, args, props)
-            if after_bar:
-                result["warning"] = (
-                    "Access does not apply this rule, because it comes after a data bar. "
-                    "Delete the data bar and add it again: it will then be the last one.")
-        else:
-            rules = [_read_rule(conditions, i) for i in range(conditions.Count)]
-            if action == "list":
-                result["rules"] = rules
-            elif action == "delete_all":
-                conditions.Delete()
-                result["deleted"] = rules
-            elif 0 <= index < len(rules):
-                conditions.Item(index).Delete()
-                result["deleted"] = rules[index]
-            else:
-                raise ValueError(
-                    f"No rule {index}: '{control_name}' has {len(rules)}, counted from 0")
-        result["count"] = conditions.Count
-        return result
-    finally:
-        _save_and_close(app, object_type, object_name)
-        invalidate_object_caches(object_type, object_name)
+            _set_props(_add_rule(conditions, args), props)
+        elif action == "modify":
+            cond, old_type = conditions.Item(index), before[index]["type"]
+            if not new_test:
+                props = _format_props(old_type, object_type, props)
+            elif not rule_type == old_type == "data_bar":
+                cond.Modify(*args)
+            _set_props(cond, props)
+        elif action == "delete":
+            conditions.Item(index).Delete()
+        elif action == "delete_all":
+            conditions.Delete()
+        rules = _read_rules(conditions, object_type)
+
+    result: dict = {"control": control_name, "action": action}
+    if action == "list":
+        result["rules"] = rules
+    elif action == "add":
+        result["added"] = rules[-1]
+    elif action == "modify":
+        result["modified"] = rules[index]
+        result["previous"] = before[index]
+    else:
+        result["deleted"] = before if action == "delete_all" else before[index]
+    result["count"] = len(rules)
+    ignored = _ignored_rules(rules)
+    if ignored:
+        result["warning"] = (
+            f"Access does not apply these rules, because they come after a data bar: "
+            f"{ignored}. Delete the data bar and add it again, to make it the last one.")
+    return result

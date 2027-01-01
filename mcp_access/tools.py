@@ -1712,11 +1712,13 @@ TOOLS = [
     types.Tool(
         name="access_manage_format_conditions",
         description=(
-            "Lists, adds or deletes the conditional formatting rules of a text box or "
+            "Lists, adds, modifies or deletes the conditional formatting rules of a text box or "
             "combo box on a form/report. No VBA execution needed. Actions: 'list', 'add' "
-            "(at the end), 'delete' (one rule, by index) and 'delete_all'. When several rules "
+            "(at the end), 'modify' and 'delete' (one rule, by index) and 'delete_all'. 'modify' "
+            "keeps the position and whatever you don't pass: props one by one, and the test "
+            "(type, operator and expressions) as a whole. When several rules "
             "are true, Access applies only the first one; rules after a data bar are never "
-            "applied, so add the data bar last. Deletions return the deleted rules. Example, overdue orders in red: action='add', "
+            "applied, so add the data bar last. Changed and deleted rules are returned as they were. Example, overdue orders in red: action='add', "
             "type='expression', expression1='[ShippedDate] Is Null And "
             "[RequiredDate]<Date()', props={ForeColor: 255, FontBold: true}."
         ),
@@ -1727,24 +1729,24 @@ TOOLS = [
                 "object_type": {"type": "string", "enum": ["form", "report"]},
                 "object_name": {"type": "string", "description": "Form/report name"},
                 "control_name": {"type": "string", "description": "Text box or combo box name"},
-                "action": {"type": "string", "enum": ["list", "add", "delete", "delete_all"]},
+                "action": {"type": "string", "enum": ["list", "add", "modify", "delete", "delete_all"]},
                 "type": {"type": "string", "enum": ["field_value", "expression", "has_focus", "data_bar"],
-                         "description": "[add] What the rule tests: the control's value, any expression, or whether the control has the focus. data_bar draws a bar as long as the value instead"},
+                         "description": "[add, modify] What the rule tests: the control's value, any expression, or whether the control has the focus. data_bar draws a bar as long as the value instead"},
                 "operator": {"type": "string",
                              "enum": ["between", "not_between", "equal", "not_equal", "greater_than",
                                       "less_than", "greater_than_or_equal", "less_than_or_equal"],
-                             "description": "[add] Required for field_value only"},
+                             "description": "[add, modify] Required for field_value only"},
                 "expression1": {"type": "string",
-                                "description": "[add] Value to compare with, or the expression. As text: 0, \"Open\", #1/31/2026#, [OtherField]"},
-                "expression2": {"type": "string", "description": "[add] Second value, for between / not_between only"},
+                                "description": "[add, modify] Value to compare with, or the expression. As text: 0, \"Open\", #1/31/2026#, [OtherField]"},
+                "expression2": {"type": "string", "description": "[add, modify] Second value, for between / not_between only"},
                 "props": {"type": "object",
                           "description": (
-                              "[add] BackColor, ForeColor (BGR Long: red=255), FontBold, FontItalic, "
-                              "FontUnderline, Enabled. For data_bar: BackColor (the bar; black if omitted), "
+                              "[add, modify] BackColor, ForeColor (BGR Long: red=255), FontBold, FontItalic, "
+                              "FontUnderline, Enabled (forms only). For data_bar: BackColor (the bar; black if omitted), "
                               "ShowBarOnly (hides the number), ShortestBarLimit / LongestBarLimit "
                               "('automatic', 'number' or 'percent') and, unless automatic, "
                               "ShortestBarValue / LongestBarValue")},
-                "index": {"type": "integer", "description": "[delete] Which rule, counted from 0 as in 'list'"},
+                "index": {"type": "integer", "description": "[modify, delete] Which rule, counted from 0 as in 'list'"},
             },
             "required": ["db_path", "object_type", "object_name", "control_name", "action"],
         },
