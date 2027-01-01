@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.7.69 — 2027-01-01
+
+Both reported and fixed by
+[@TvanStiphout-Home](https://github.com/TvanStiphout-Home) (Tom van Stiphout),
+in PRs #52 and #53: **thank you Tom!** No new tool (still **69**).
+
+### Text stays text (issue #48)
+
+- **A button with Caption `No` showed `False`, and Tag `007` became `7`.** Text
+  that looks like a yes/no or a number was converted for every property. If
+  Access declares the property as a String, the text is now stored as it is;
+  `Visible="false"` and `Width="300"` are still converted. Applies to controls,
+  forms, reports, sections and `access_build_form`.
+- Database and field properties follow their own DAO type. A new `AppTitle` or
+  field `Description` is always created as text.
+
+### The header from a template form (issue #49)
+
+- **`access_create_form` with `has_header=true` removed the Form Header/Footer
+  when the database's template form already had one**, and `access_build_form`
+  then lost its title and buttons. The command behind it is a toggle; it now
+  runs only when the header is missing.
+- The returned `has_header` says what the form really has, also when the header
+  comes from the template and was not asked for.
+
+Both verified against real Access, forms and reports; pinned by
+`tests/test_issue48_text_properties.py` and `tests/test_issue49_form_header.py`.
+
 ## 0.7.68 — 2026-12-26
 
 ### The watchdog leaves your dialogs alone (issue #46)

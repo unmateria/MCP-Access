@@ -94,3 +94,10 @@ def test_dao_type_decides_then_prop_type_then_name():
     assert dao(owner, "NewFlag", "0", 1) is False
     assert dao(owner, "Caption", "No") == "No"       # new field Caption
     assert dao(owner, "NewFlag", "no") is False
+
+
+@pytest.mark.parametrize("name", ["AppTitle", "Description"])
+@pytest.mark.parametrize("text", ["No", "2026"])
+def test_new_dao_text_property_keeps_its_text(name, text):
+    assert properties._coerce_dao(Dao(), name, text) == text
+    assert properties._infer_db_type(text) == properties._DB_TEXT

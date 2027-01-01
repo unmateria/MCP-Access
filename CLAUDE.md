@@ -260,6 +260,25 @@ works for every section of forms and reports. The named accessors that
 report. A missing section (header not enabled) raises a ValueError that says
 so.
 
+### Property value coercion (v0.7.69)
+
+Clients send everything as strings, so property values are coerced, but **never
+for a String property**: Caption `No` was stored as `False` (issue #48). Use
+`coerce_named_prop(name, value)` for anything set on a control, form, report or
+section, not `coerce_prop(value)`. The declared types come from the registered
+Access type library, read once; do NOT replace that with a hard-coded list. DAO
+properties go through `properties._coerce_dao`: the existing property's `Type`,
+then `prop_type`, then the name. `_TEXT_DAO_PROPS` holds only the two names the
+type library cannot settle.
+
+### Header/footer commands are toggles (v0.7.69)
+
+`RunCommand` 36 (form header/footer), 37 (report header/footer) and 182 (page
+header/footer) **remove** the pair when it is already there. The controls in it
+go too, **without any prompt** (measured with 36). `CreateForm()` copies the
+sections of the database's template form, so a new form may already have them.
+Check with `controls._has_section` before running one (issue #49).
+
 ### VBE + Design view conflict
 After design operations (`ac_set_control_props`, `ac_create_control`, `ac_delete_control`), the form may remain open in Design view. All VBE write functions close the form first (DoCmd.Close with acSaveYes), invalidate `_cm_cache`, then access VBE. Without this: `"Catastrophic failure" (-2147418113)`. All design operations invalidate all three caches in their `finally` block.
 

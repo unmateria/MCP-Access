@@ -39,6 +39,11 @@ def _infer_db_type(value: Any) -> int:
     return _DB_TEXT
 
 
+# Text properties the Access type library doesn't settle: AppTitle is not in it,
+# and it declares Description with a different type on different objects.
+_TEXT_DAO_PROPS = frozenset({"apptitle", "description"})
+
+
 def _coerce_dao(owner: Any, name: str, value: Any,
                 prop_type: Optional[int] = None) -> Any:
     """Coerce a value for a DAO property of `owner` (a Database or Field).
@@ -48,6 +53,8 @@ def _coerce_dao(owner: Any, name: str, value: Any,
     except Exception:
         pass  # Doesn't exist yet
     if prop_type is None:
+        if isinstance(value, str) and name.lower() in _TEXT_DAO_PROPS:
+            return value
         return coerce_named_prop(name, value)
     if isinstance(value, str) and prop_type in (_DB_TEXT, _DB_MEMO):
         return value
